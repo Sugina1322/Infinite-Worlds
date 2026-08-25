@@ -28,7 +28,8 @@ Status: In progress
 - [x] Create project, MVP, architecture, testing, and contribution documentation.
 - [x] Initialize the local Git repository.
 - [x] Export Studio scripts into a guarded Rojo-compatible source tree.
-- [ ] Create and connect the private GitHub repository.
+- [x] Create the private GitHub repository and configure it as `origin`.
+- [ ] Push the local `main` baseline to GitHub.
 - [ ] Install Rojo/Rokit and the Studio plugin on developer machines.
 - [ ] Verify script-only sync in a copied development place.
 - [ ] Migrate UI/world assets and verify that a source build matches the current Studio prototype.

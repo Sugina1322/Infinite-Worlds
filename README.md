@@ -48,6 +48,7 @@ Parties, PvP challenges, raids, and World II are design direction, not completed
 
 | File | Use it for |
 | --- | --- |
+| [Documentation Index](docs/README.md) | Entry point for all developer and design documentation. |
 | [MVP](docs/MVP.md) | Exact vertical-slice scope, acceptance criteria, exclusions, and definition of done. |
 | [Game Design](docs/GAME_DESIGN.md) | Core loop, grind, RNG rules, items, World I, social direction, and economy guardrails. |
 | [Architecture](docs/ARCHITECTURE.md) | Current Studio scripts, server/client boundaries, remotes, data domains, and technical risks. |
@@ -81,7 +82,7 @@ Complete Milestone 0 in [the roadmap](docs/ROADMAP.md):
 1. Install Rokit and the pinned Rojo CLI on each developer machine.
 2. Install the matching Rojo Studio plugin.
 3. Connect and verify script-only synchronization in a copied development place.
-4. Create and connect the private GitHub repository.
+4. Push `main` to the configured private GitHub repository.
 5. Migrate UI/world assets until a source-built place matches the prototype.
 6. Add pinned formatting, linting, build checks, and an asset registry.
 
