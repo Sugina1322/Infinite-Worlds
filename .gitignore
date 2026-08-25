@@ -1,0 +1,30 @@
+# Windows and editor files
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+*.swp
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.rbxl~
+
+# Roblox Studio lock files
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+*.rbxmx.lock
+
+# Generated Rojo/build output
+sourcemap.json
+build/
+dist/
+out/
+
+# Local tool downloads and private configuration
+.tools/
+.env
+.env.*
+!.env.example

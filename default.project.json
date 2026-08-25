@@ -1,0 +1,63 @@
+{
+  "$schema": "https://raw.githubusercontent.com/rojo-rbx/rojo/master/schemas/project.json",
+  "name": "InfiniteWorldsRNG",
+  "emitLegacyScripts": true,
+  "servePlaceIds": [
+    96282570062874
+  ],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "$path": "src/ReplicatedFirst",
+      "$ignoreUnknownInstances": true
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "Modules": {
+        "$className": "Folder",
+        "$path": "src/ReplicatedStorage/Modules",
+        "$ignoreUnknownInstances": true
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/ServerScriptService",
+      "$ignoreUnknownInstances": true
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/StarterPlayer/StarterPlayerScripts",
+        "$ignoreUnknownInstances": true
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$ignoreUnknownInstances": true,
+      "MainMenuGui": {
+        "$className": "ScreenGui",
+        "$path": "src/StarterGui/MainMenuGui",
+        "$ignoreUnknownInstances": true
+      },
+      "InGameMenuGui": {
+        "$className": "ScreenGui",
+        "$path": "src/StarterGui/InGameMenuGui",
+        "$ignoreUnknownInstances": true
+      },
+      "CombatHudGui": {
+        "$className": "ScreenGui",
+        "$path": "src/StarterGui/CombatHudGui",
+        "$ignoreUnknownInstances": true
+      },
+      "InventoryGui": {
+        "$className": "ScreenGui",
+        "$path": "src/StarterGui/InventoryGui",
+        "$ignoreUnknownInstances": true
+      }
+    }
+  }
+}
