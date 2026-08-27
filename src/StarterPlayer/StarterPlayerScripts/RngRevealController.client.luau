@@ -256,6 +256,20 @@ local function hide()
 	end)
 end
 
+local function formatOdds(oneIn)
+	oneIn = math.max(1, tonumber(oneIn) or 1)
+	if oneIn >= 1000000 then
+		return string.format("1 IN %.2fM", oneIn / 1000000)
+	elseif oneIn >= 1000 then
+		return string.format("1 IN %.2fK", oneIn / 1000)
+	elseif oneIn >= 100 then
+		return string.format("1 IN %.0f", oneIn)
+	elseif oneIn >= 10 then
+		return string.format("1 IN %.1f", oneIn)
+	end
+	return string.format("1 IN %.2f", oneIn)
+end
+
 local function show(drop)
 	revealSerial += 1
 	local serial = revealSerial
@@ -268,9 +282,13 @@ local function show(drop)
 	rarity.TextColor3 = rarityColor
 	itemName.Text = string.upper(tostring(drop.name or "Unknown Relic"))
 	local luckGain = math.max(0, tonumber(drop.luckGained) or 0)
+	local dropChance = math.clamp(tonumber(drop.dropChance) or 0, 0, 1)
+	local poolSize = math.max(0, math.floor(tonumber(drop.poolSize) or 0))
+	local oddsText = dropChance > 0 and formatOdds(drop.oneIn) or "RNG"
 	rngContext.Text = "LUCK " .. tostring(drop.luck or 0)
-		.. (luckGain > 0 and ("  (+" .. tostring(luckGain) .. " FROM KILL)") or "")
-		.. "  |  RANDOM WORLD I DROP"
+		.. (luckGain > 0 and (" (+" .. tostring(luckGain) .. ")") or "")
+		.. "  |  " .. oddsText
+		.. (poolSize > 0 and ("  |  " .. tostring(poolSize) .. "-ITEM POOL") or "")
 	renderModel(drop.itemId)
 
 	scrim.Visible = true

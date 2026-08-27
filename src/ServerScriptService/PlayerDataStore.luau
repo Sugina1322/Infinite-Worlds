@@ -1,9 +1,11 @@
 local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SettingsConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("SettingsConfig"))
 
 local PlayerDataStore = {}
 local STORE_NAME = "InfiniteWorldsRNG_PlayerData_v2"
-local STORE_VERSION = 5
+local STORE_VERSION = 6
 local store = DataStoreService:GetDataStore(STORE_NAME)
 local memoryFallback = {}
 local warnedUnavailable = false
@@ -29,6 +31,7 @@ local function defaultData()
 		energy = 0,
 		luck = 5,
 		worldFragments = 0,
+		settings = SettingsConfig.Default(),
 		world1 = {
 			camps = {},
 			bossDefeated = false,

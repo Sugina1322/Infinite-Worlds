@@ -10,6 +10,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local WorldProgressUpdated = remotes:WaitForChild("WorldProgressUpdated")
 local WorldInteraction = remotes:WaitForChild("WorldInteraction")
 local OpenInventory = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenInventory")
+local OpenShop = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenShop")
 
 local COLORS = {
 	ink = Color3.fromRGB(14, 13, 11),
@@ -77,19 +78,52 @@ end
 
 local chapter = label("Chapter", "WORLD I", UDim2.fromOffset(16, 8), UDim2.new(1, -32, 0, 16), Enum.Font.GothamBold, 9, COLORS.bronze)
 local title = label("Title", "THE FRACTURED GROVE", UDim2.fromOffset(16, 24), UDim2.new(1, -32, 0, 25), Enum.Font.Antique, 19, COLORS.ivory)
-local objective = label("Objective", "Break the three Worldling camps", UDim2.fromOffset(16, 50), UDim2.new(1, -32, 0, 30), Enum.Font.GothamMedium, 11, COLORS.muted)
+local objective = label("Objective", "Follow the marked objective", UDim2.fromOffset(16, 51), UDim2.new(1, -32, 0, 38), Enum.Font.GothamBold, 12, COLORS.ivory)
 objective.TextWrapped = true
+objective.TextYAlignment = Enum.TextYAlignment.Top
+
+local instruction = label("Instruction", "Follow the gold arrow to begin.", UDim2.fromOffset(16, 92), UDim2.new(1, -32, 0, 39), Enum.Font.GothamMedium, 10, COLORS.muted)
+instruction.TextWrapped = true
+instruction.TextYAlignment = Enum.TextYAlignment.Top
+
+local actionBand = Instance.new("Frame")
+actionBand.Name = "ActionBand"
+actionBand.Position = UDim2.fromOffset(16, 135)
+actionBand.Size = UDim2.new(1, -32, 0, 24)
+actionBand.BackgroundColor3 = COLORS.raisedInk
+actionBand.BackgroundTransparency = 0.08
+actionBand.BorderSizePixel = 0
+actionBand.Parent = panel
+
+local actionEdge = Instance.new("Frame")
+actionEdge.Name = "Edge"
+actionEdge.Size = UDim2.new(0, 2, 1, 0)
+actionEdge.BackgroundColor3 = COLORS.jade
+actionEdge.BorderSizePixel = 0
+actionEdge.Parent = actionBand
+
+local actionHint = Instance.new("TextLabel")
+actionHint.Name = "Action"
+actionHint.BackgroundTransparency = 1
+actionHint.Position = UDim2.fromOffset(9, 0)
+actionHint.Size = UDim2.new(1, -14, 1, 0)
+actionHint.Font = Enum.Font.GothamBold
+actionHint.Text = "FOLLOW THE OBJECTIVE ARROW"
+actionHint.TextColor3 = COLORS.gold
+actionHint.TextSize = 9
+actionHint.TextXAlignment = Enum.TextXAlignment.Left
+actionHint.Parent = actionBand
 
 local rule = Instance.new("Frame")
 rule.Name = "Rule"
-rule.Position = UDim2.fromOffset(16, 82)
+rule.Position = UDim2.fromOffset(16, 166)
 rule.Size = UDim2.new(1, -32, 0, 1)
 rule.BackgroundColor3 = COLORS.bronze
 rule.BackgroundTransparency = 0.56
 rule.BorderSizePixel = 0
 rule.Parent = panel
 
-local progressLabel = label("Progress", "CAMP SIGILS  0 / 3", UDim2.fromOffset(16, 87), UDim2.new(1, -32, 0, 18), Enum.Font.GothamBold, 9, COLORS.gold)
+local progressLabel = label("Progress", "LESSON  1 / 10", UDim2.fromOffset(16, 172), UDim2.new(1, -32, 0, 18), Enum.Font.GothamBold, 10, COLORS.gold)
 
 local campRows = {}
 local campShortNames = {
@@ -101,7 +135,7 @@ for index, campId in ipairs({ "Mossbound", "Riftfang", "Stonebark" }) do
 	local row = Instance.new("Frame")
 	row.Name = campId .. "Row"
 	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromOffset(16 + (index - 1) * 82, 108)
+	row.Position = UDim2.fromOffset(16 + (index - 1) * 96, 195)
 	row.Size = UDim2.fromOffset(78, 18)
 	row.Parent = panel
 
@@ -130,7 +164,7 @@ for index, campId in ipairs({ "Mossbound", "Riftfang", "Stonebark" }) do
 	campRows[campId] = { row = row, sigil = sigil, label = nameLabel }
 end
 
-local bossStatus = label("BossStatus", "WARDEN SEALED", UDim2.fromOffset(16, 128), UDim2.new(1, -32, 0, 17), Enum.Font.GothamBold, 9, COLORS.red)
+local bossStatus = label("BossStatus", "PATH OF INITIATION", UDim2.fromOffset(16, 219), UDim2.new(1, -32, 0, 17), Enum.Font.GothamBold, 10, COLORS.red)
 
 local toast = Instance.new("Frame")
 toast.Name = "WorldToast"
@@ -190,13 +224,15 @@ local function applyResponsiveLayout()
 	local viewport = camera.ViewportSize
 	if viewport.X < 760 or viewport.Y < 500 then
 		panel.Position = UDim2.new(1, -12, 0, 126)
-		panel.Size = UDim2.fromOffset(228, 146)
+		panel.Size = UDim2.fromOffset(278, 238)
 		title.TextSize = 16
-		objective.TextSize = 9
+		objective.TextSize = 11
+		instruction.TextSize = 9
+		actionHint.TextSize = 8
 		for index, campId in ipairs({ "Mossbound", "Riftfang", "Stonebark" }) do
 			local row = campRows[campId].row
-			row.Position = UDim2.fromOffset(16 + (index - 1) * 68, 108)
-			row.Size = UDim2.fromOffset(65, 18)
+			row.Position = UDim2.fromOffset(16 + (index - 1) * 82, 195)
+			row.Size = UDim2.fromOffset(78, 18)
 			campRows[campId].label.TextSize = 7
 		end
 		toast.Size = UDim2.new(1, -28, 0, 76)
@@ -204,13 +240,15 @@ local function applyResponsiveLayout()
 		toastText.TextSize = 9
 	else
 		panel.Position = UDim2.new(1, -24, 0, 160)
-		panel.Size = UDim2.fromOffset(270, 150)
-		title.TextSize = 19
-		objective.TextSize = 11
+		panel.Size = UDim2.fromOffset(320, 242)
+		title.TextSize = 20
+		objective.TextSize = 12
+		instruction.TextSize = 10
+		actionHint.TextSize = 9
 		for index, campId in ipairs({ "Mossbound", "Riftfang", "Stonebark" }) do
 			local row = campRows[campId].row
-			row.Position = UDim2.fromOffset(16 + (index - 1) * 82, 108)
-			row.Size = UDim2.fromOffset(78, 18)
+			row.Position = UDim2.fromOffset(16 + (index - 1) * 96, 195)
+			row.Size = UDim2.fromOffset(92, 18)
 			campRows[campId].label.TextSize = 8
 		end
 		toast.Size = UDim2.fromOffset(430, 82)
@@ -292,9 +330,15 @@ local function renderProgress(snapshot)
 	objective.Text = snapshot.objective or "Break the three Worldling camps"
 	if tutorial and tutorial.active then
 		chapter.Text = "WORLD I  |  INITIATION"
-		progressLabel.Text = "LESSON  " .. tostring(tutorial.stage or 1) .. " / " .. tostring(tutorial.total or 8)
+		instruction.Text = tutorial.instruction or "Follow the marked objective."
+		actionHint.Text = tutorial.action or "FOLLOW THE OBJECTIVE ARROW"
+		actionBand.Visible = true
+		progressLabel.Text = "LESSON  " .. tostring(tutorial.stage or 1) .. " / " .. tostring(tutorial.total or 10)
 	else
 		chapter.Text = "WORLD I"
+		instruction.Text = "Hunt Worldlings for random items and permanent Luck."
+		actionHint.Text = "EXPLORE  |  FIGHT  |  COLLECT  |  FORGE"
+		actionBand.Visible = true
 		progressLabel.Text = "CAMP SIGILS  " .. tostring(snapshot.clearedCount or 0) .. " / " .. tostring(snapshot.requiredCamps or 3)
 	end
 
@@ -364,7 +408,7 @@ maybeShowTutorialIntro = function()
 	showToast({
 		kind = "Tutorial",
 		title = "PATH OF INITIATION",
-		text = "Worldling drops are random. Every NPC defeat grants +1 Luck; trial gear and boss rewards are fixed exceptions.",
+		text = "Follow the gold arrow to the World Chronicle. Move with WASD and hold E at the marked tablet.",
 	})
 end
 
@@ -381,10 +425,12 @@ syncEnabled()
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "ForgePrompt" then
 		local tutorial = latestProgress and latestProgress.tutorial
-		local starterItemId = tutorial and tutorial.active and (tutorial.stage or 99) <= 3
-			and "void_needle"
-			or nil
-		OpenInventory:Fire(starterItemId, "Weapon", "Forge")
+		if tutorial and tutorial.active then
+			local starterItemId = (tutorial.stage or 99) <= 3 and "void_needle" or nil
+			OpenInventory:Fire(starterItemId, "Weapon", "Forge")
+		else
+			OpenShop:Fire("WorldForge")
+		end
 	end
 end)
 

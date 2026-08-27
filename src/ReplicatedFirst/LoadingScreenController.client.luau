@@ -14,6 +14,12 @@ ReplicatedFirst:RemoveDefaultLoadingScreen()
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
+local TEXT_SCALE = 1.12
+
+local function readableTextSize(size)
+	return math.max(size + 1, math.floor(size * TEXT_SCALE + 0.5))
+end
+
 -- Customize tips here. Add/remove lines as the game grows.
 local tips = {
 	"Tip: Roll rare worlds for stronger energy income.",
@@ -23,7 +29,7 @@ local tips = {
 	"Tip: Luck boosts matter most before long roll sessions.",
 }
 
--- Swap this placeholder background for an ImageLabel later if you want custom branding.
+-- Branding background; an ImageLabel can replace this layer when final art is ready.
 local gui = Instance.new("ScreenGui")
 gui.Name = "CustomLoadingScreen"
 gui.IgnoreGuiInset = true
@@ -56,7 +62,7 @@ title.BackgroundTransparency = 1
 title.Font = Enum.Font.GothamBlack
 title.Text = "INFINITE WORLDS RNG"
 title.TextColor3 = Color3.fromRGB(247, 231, 205)
-title.TextSize = 46
+title.TextSize = readableTextSize(46)
 title.TextStrokeColor3 = Color3.fromRGB(201, 150, 78)
 title.TextStrokeTransparency = 0.72
 title.Parent = background
@@ -98,7 +104,7 @@ loadingLabel.BackgroundTransparency = 1
 loadingLabel.Font = Enum.Font.GothamBold
 loadingLabel.Text = "Loading."
 loadingLabel.TextColor3 = Color3.fromRGB(222, 199, 163)
-loadingLabel.TextSize = 18
+loadingLabel.TextSize = readableTextSize(18)
 loadingLabel.Parent = background
 
 local progressShell = Instance.new("Frame")
@@ -141,7 +147,7 @@ percentLabel.BackgroundTransparency = 1
 percentLabel.Font = Enum.Font.GothamMedium
 percentLabel.Text = "0%"
 percentLabel.TextColor3 = Color3.fromRGB(184, 169, 145)
-percentLabel.TextSize = 16
+percentLabel.TextSize = readableTextSize(16)
 percentLabel.Parent = background
 
 local tipLabel = Instance.new("TextLabel")
@@ -153,7 +159,7 @@ tipLabel.BackgroundTransparency = 1
 tipLabel.Font = Enum.Font.GothamMedium
 tipLabel.Text = tips[math.random(1, #tips)]
 tipLabel.TextColor3 = Color3.fromRGB(176, 153, 120)
-tipLabel.TextSize = 16
+tipLabel.TextSize = readableTextSize(16)
 tipLabel.TextWrapped = true
 tipLabel.Parent = background
 

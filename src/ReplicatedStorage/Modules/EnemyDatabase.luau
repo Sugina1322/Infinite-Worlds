@@ -17,7 +17,13 @@ EnemyDatabase.Enemies = {
 		leashRange = 20,
 		returnRange = 4,
 		chaseStep = 0.72,
-		lootPool = { "cracked_world_blade", "pebble_core", "worldling_charm", "crystal_fang", "ember_ring", "storm_charm", "void_needle" },
+		lootPool = {
+			"cracked_world_blade", "pebble_core", "worldling_charm", "galehook_spear",
+			"crystal_fang", "moonwater_pearl", "frostveil_katana", "ember_ring",
+			"bloodmoon_talisman", "cinderchain_gauntlets", "storm_charm",
+			"echoing_temple_bell", "starfall_longbow", "hollow_lotus",
+			"riftwing_crest", "void_needle",
+		},
 		visual = {
 			scale = 1,
 			bodyColor = Color3.fromRGB(38, 45, 54),
@@ -43,7 +49,7 @@ EnemyDatabase.Enemies = {
 		leashRange = 18,
 		returnRange = 4,
 		chaseStep = 0.68,
-		lootPool = { "cracked_world_blade", "pebble_core", "worldling_charm" },
+		lootPool = { "cracked_world_blade", "pebble_core", "worldling_charm", "galehook_spear", "moonwater_pearl" },
 		visual = {
 			scale = 0.96,
 			bodyColor = Color3.fromRGB(32, 49, 43),
@@ -69,7 +75,10 @@ EnemyDatabase.Enemies = {
 		leashRange = 21,
 		returnRange = 4,
 		chaseStep = 0.86,
-		lootPool = { "pebble_core", "worldling_charm", "crystal_fang", "ember_ring" },
+		lootPool = {
+			"pebble_core", "worldling_charm", "galehook_spear", "moonwater_pearl",
+			"crystal_fang", "frostveil_katana", "ember_ring", "bloodmoon_talisman",
+		},
 		visual = {
 			scale = 1.08,
 			bodyColor = Color3.fromRGB(34, 39, 55),
@@ -95,7 +104,12 @@ EnemyDatabase.Enemies = {
 		leashRange = 24,
 		returnRange = 5,
 		chaseStep = 0.62,
-		lootPool = { "worldling_charm", "crystal_fang", "ember_ring", "storm_charm", "void_needle" },
+		lootPool = {
+			"worldling_charm", "crystal_fang", "frostveil_katana", "ember_ring",
+			"bloodmoon_talisman", "cinderchain_gauntlets", "storm_charm",
+			"echoing_temple_bell", "starfall_longbow", "hollow_lotus",
+			"riftwing_crest", "void_needle",
+		},
 		visual = {
 			scale = 1.25,
 			bodyColor = Color3.fromRGB(54, 48, 39),

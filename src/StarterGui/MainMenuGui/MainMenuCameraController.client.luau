@@ -2,12 +2,24 @@
 -- Scriptable menu camera with transparent cinematic UI overlay.
 
 local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 
+local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local gui = script.Parent
 local playerGui = gui.Parent
 local inGameMenuGui = playerGui:WaitForChild("InGameMenuGui")
 local combatHudGui = playerGui:WaitForChild("CombatHudGui")
+local inventoryGui = playerGui:WaitForChild("InventoryGui")
+local inventoryRoot = inventoryGui:WaitForChild("Root")
+local shopGui = playerGui:WaitForChild("ShopGui")
+local shopRoot = shopGui:WaitForChild("Root")
+local settingsGui = playerGui:WaitForChild("SettingsGui")
+local settingsRoot = settingsGui:WaitForChild("Root")
+local OpenInventory = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenInventory")
+local OpenShop = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenShop")
+local OpenSettings = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenSettings")
 local root = gui:WaitForChild("Root")
 local menuPanel = root:WaitForChild("MenuPanel")
 local buttonList = menuPanel:WaitForChild("ButtonList")
@@ -21,46 +33,46 @@ local UI_TWEEN_INFO = TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDir
 -- Format: CFrame.lookAt(cameraPosition, pointTheCameraLooksAt)
 local CameraPresets = {
 	Default = CFrame.lookAt(
-		Vector3.new(0, 16, 38), -- TODO: main menu idle camera position
-		Vector3.new(0, 5, 0)    -- TODO: main menu idle look target
+		Vector3.new(0, 16, 38), -- Tweak the main-menu camera position here.
+		Vector3.new(0, 5, 0)    -- Tweak the main-menu look target here.
 	),
 
 	Play = CFrame.lookAt(
-		Vector3.new(0, 10, 24), -- TODO: Play hover/click camera position
-		Vector3.new(0, 4, 0)    -- TODO: Play look target
+		Vector3.new(0, 10, 24), -- Tweak the Play camera position here.
+		Vector3.new(0, 4, 0)    -- Tweak the Play look target here.
 	),
 
 	Shop = CFrame.lookAt(
-		Vector3.new(-22, 11, 20), -- TODO: Shop hover/click camera position
-		Vector3.new(-5, 4, 0)     -- TODO: Shop look target
+		Vector3.new(-22, 11, 20), -- Tweak the Shop camera position here.
+		Vector3.new(-5, 4, 0)     -- Tweak the Shop look target here.
 	),
 
 	Inventory = CFrame.lookAt(
-		Vector3.new(22, 12, 20), -- TODO: Inventory hover/click camera position
-		Vector3.new(5, 4, 0)     -- TODO: Inventory look target
+		Vector3.new(22, 12, 20), -- Tweak the Inventory camera position here.
+		Vector3.new(5, 4, 0)     -- Tweak the Inventory look target here.
 	),
 
 	Settings = CFrame.lookAt(
-		Vector3.new(0, 24, 24), -- TODO: Settings hover/click camera position
-		Vector3.new(0, 4, 0)    -- TODO: Settings look target
+		Vector3.new(0, 24, 24), -- Tweak the Settings camera position here.
+		Vector3.new(0, 4, 0)    -- Tweak the Settings look target here.
 	),
 }
 
 -- Optional closer click positions. If omitted, the button uses CameraPresets[buttonName].
 local ClickCameraPresets = {
 	Shop = CFrame.lookAt(
-		Vector3.new(-14, 8, 14), -- TODO: Shop opened-panel close camera position
-		Vector3.new(-4, 4, 0)    -- TODO: Shop opened-panel look target
+		Vector3.new(-14, 8, 14), -- Tweak the opened Shop camera position here.
+		Vector3.new(-4, 4, 0)    -- Tweak the opened Shop look target here.
 	),
 
 	Inventory = CFrame.lookAt(
-		Vector3.new(14, 8, 14), -- TODO: Inventory opened-panel close camera position
-		Vector3.new(4, 4, 0)    -- TODO: Inventory opened-panel look target
+		Vector3.new(14, 8, 14), -- Tweak the opened Inventory camera position here.
+		Vector3.new(4, 4, 0)    -- Tweak the opened Inventory look target here.
 	),
 
 	Settings = CFrame.lookAt(
-		Vector3.new(0, 18, 15), -- TODO: Settings opened-panel close camera position
-		Vector3.new(0, 4, 0)    -- TODO: Settings opened-panel look target
+		Vector3.new(0, 18, 15), -- Tweak the opened Settings camera position here.
+		Vector3.new(0, 4, 0)    -- Tweak the opened Settings look target here.
 	),
 }
 
@@ -116,6 +128,10 @@ local function tweenCamera(targetCFrame)
 	if currentCameraTween then
 		currentCameraTween:Cancel()
 		currentCameraTween = nil
+	end
+	if player:GetAttribute("IWSettingMenuMotionEnabled") == false then
+		camera.CFrame = targetCFrame
+		return
 	end
 
 	currentCameraTween = TweenService:Create(camera, CAMERA_TWEEN_INFO, { CFrame = targetCFrame })
@@ -257,11 +273,53 @@ local function connectButton(buttonName)
 			restoreGameplayCamera()
 			return
 		end
+		if buttonName == "Inventory" then
+			hideMenuFrames()
+			selectedMenu = "Inventory"
+			tweenCamera(ClickCameraPresets.Inventory or CameraPresets.Inventory or CameraPresets.Default)
+			OpenInventory:Fire(nil, "All", "MainMenu")
+			return
+		end
+		if buttonName == "Shop" then
+			hideMenuFrames()
+			selectedMenu = "Shop"
+			tweenCamera(ClickCameraPresets.Shop or CameraPresets.Shop or CameraPresets.Default)
+			OpenShop:Fire("MainMenu")
+			return
+		end
+		if buttonName == "Settings" then
+			hideMenuFrames()
+			selectedMenu = "Settings"
+			tweenCamera(ClickCameraPresets.Settings or CameraPresets.Settings or CameraPresets.Default)
+			OpenSettings:Fire("MainMenu")
+			return
+		end
 
 		openMenuFrame(buttonName)
 		tweenCamera(ClickCameraPresets[buttonName] or CameraPresets[buttonName] or CameraPresets.Default)
 	end)
 end
+
+inventoryRoot:GetPropertyChangedSignal("Visible"):Connect(function()
+	if menuActive and not inventoryRoot.Visible and selectedMenu == "Inventory" then
+		selectedMenu = nil
+		tweenCamera(CameraPresets.Default)
+	end
+end)
+
+shopRoot:GetPropertyChangedSignal("Visible"):Connect(function()
+	if menuActive and not shopRoot.Visible and selectedMenu == "Shop" then
+		selectedMenu = nil
+		tweenCamera(CameraPresets.Default)
+	end
+end)
+
+settingsRoot:GetPropertyChangedSignal("Visible"):Connect(function()
+	if menuActive and not settingsRoot.Visible and selectedMenu == "Settings" then
+		selectedMenu = nil
+		tweenCamera(CameraPresets.Default)
+	end
+end)
 
 applyTransparentWorldOverlay()
 setCameraModeForMenu()

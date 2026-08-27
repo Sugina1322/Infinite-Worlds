@@ -1,7 +1,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
+
+-- Combat, inventory, and World I tutorial progression are authoritative here.
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -10,6 +13,9 @@ local EnemyDatabase = require(Modules:WaitForChild("EnemyDatabase"))
 local ItemDatabase = require(Modules:WaitForChild("ItemDatabase"))
 local RarityConfig = require(Modules:WaitForChild("RarityConfig"))
 local ProgressionConfig = require(Modules:WaitForChild("ProgressionConfig"))
+local ShopConfig = require(Modules:WaitForChild("ShopConfig"))
+local SettingsConfig = require(Modules:WaitForChild("SettingsConfig"))
+local CombatConfig = require(Modules:WaitForChild("CombatConfig"))
 local PlayerDataStore = require(script.Parent:WaitForChild("PlayerDataStore"))
 
 local AttackEnemy = Remotes:WaitForChild("AttackEnemy")
@@ -18,16 +24,40 @@ local CombatStateUpdated = Remotes:WaitForChild("CombatStateUpdated")
 local InventoryUpdated = Remotes:WaitForChild("InventoryUpdated")
 local RequestInventory = Remotes:WaitForChild("RequestInventory")
 local InventoryAction = Remotes:WaitForChild("InventoryAction")
+local SettingsAction = Remotes:FindFirstChild("SettingsAction")
+if not SettingsAction then
+	SettingsAction = Instance.new("RemoteFunction")
+	SettingsAction.Name = "SettingsAction"
+	SettingsAction.Parent = Remotes
+end
 local WeaponAttackBroadcast = Remotes:WaitForChild("WeaponAttackBroadcast")
 local WorldProgressUpdated = Remotes:WaitForChild("WorldProgressUpdated")
 local WorldInteraction = Remotes:WaitForChild("WorldInteraction")
 
+local ClientSignals = ReplicatedStorage:FindFirstChild("ClientSignals")
+if not ClientSignals then
+	ClientSignals = Instance.new("Folder")
+	ClientSignals.Name = "ClientSignals"
+	ClientSignals.Parent = ReplicatedStorage
+end
+if not ClientSignals:FindFirstChild("OpenShop") then
+	local openShop = Instance.new("BindableEvent")
+	openShop.Name = "OpenShop"
+	openShop.Parent = ClientSignals
+end
+if not ClientSignals:FindFirstChild("OpenSettings") then
+	local openSettings = Instance.new("BindableEvent")
+	openSettings.Name = "OpenSettings"
+	openSettings.Parent = ClientSignals
+end
+
 local NPCs = Workspace:WaitForChild("NPCs")
 local EnemySpawns = Workspace:WaitForChild("EnemySpawns")
 
-local ATTACK_COOLDOWN = 0.65
 local BASE_DAMAGE = 8
-local lastAttackAt = {}
+local LOOT_RANDOM = Random.new()
+local playerCombatCombos = {}
+local playerBowStates = {}
 local enemyStates = {}
 local enemyAttackLoops = {}
 local playerInventory = {}
@@ -36,17 +66,21 @@ local playerUpgradeLevels = {}
 local playerFusionRanks = {}
 local playerWorldProgress = {}
 local playerTutorialLoans = {}
+local playerStudioTestGrants = {}
+local playerSettings = {}
 local playerDataLoaded = {}
 local dirtyPlayers = {}
 local savingPlayers = {}
 local lastInventoryActionAt = {}
+local lastSettingsActionAt = {}
 local INVENTORY_ACTION_COOLDOWN = 0.12
+local SETTINGS_ACTION_COOLDOWN = 0.08
 local AUTOSAVE_INTERVAL = 60
 local BOSS_RECHALLENGE_COOLDOWN = 12
 local bossActive = false
 local bossCooldownUntil = 0
 local CAMP_ORDER = EnemyDatabase.CampOrder or { "Mossbound", "Riftfang", "Stonebark" }
-local TUTORIAL_VERSION = 2
+local TUTORIAL_VERSION = 3
 local TUTORIAL_STAGE = {
 	Chronicle = 1,
 	Forge = 2,
@@ -60,75 +94,95 @@ local TUTORIAL_STAGE = {
 	EnterPortal = 10,
 	Complete = 11,
 }
-local TUTORIAL_TOTAL_STEPS = 8
+local TUTORIAL_TOTAL_STEPS = 10
 local TUTORIAL_WEAPON_ID = "void_needle"
-local TUTORIAL_RELIC_ID = "storm_charm"
+local TUTORIAL_RELIC_ID = "riftwing_crest"
 local LUCK_PER_NPC_DEFEAT = 1
+-- Testing only: every Studio player receives one temporary copy of every catalog item.
+-- Set this to false when the full-catalog equipment pass is finished.
+local STUDIO_TEST_FULL_INVENTORY = true
+local STUDIO_TEST_ITEM_COUNT = 1
 local TUTORIAL_DISPLAY_STAGE = {
 	[TUTORIAL_STAGE.Chronicle] = 1,
 	[TUTORIAL_STAGE.Forge] = 2,
-	[TUTORIAL_STAGE.EquipWeapon] = 2,
-	[TUTORIAL_STAGE.FirstStrike] = 3,
-	[TUTORIAL_STAGE.FirstCamp] = 4,
-	[TUTORIAL_STAGE.EquipRelic] = 4,
-	[TUTORIAL_STAGE.RemainingCamps] = 5,
-	[TUTORIAL_STAGE.ChallengeBoss] = 6,
-	[TUTORIAL_STAGE.DefeatBoss] = 7,
-	[TUTORIAL_STAGE.EnterPortal] = 8,
-	[TUTORIAL_STAGE.Complete] = 8,
+	[TUTORIAL_STAGE.EquipWeapon] = 3,
+	[TUTORIAL_STAGE.FirstStrike] = 4,
+	[TUTORIAL_STAGE.FirstCamp] = 5,
+	[TUTORIAL_STAGE.EquipRelic] = 6,
+	[TUTORIAL_STAGE.RemainingCamps] = 7,
+	[TUTORIAL_STAGE.ChallengeBoss] = 8,
+	[TUTORIAL_STAGE.DefeatBoss] = 9,
+	[TUTORIAL_STAGE.EnterPortal] = 10,
+	[TUTORIAL_STAGE.Complete] = 10,
 }
 local TUTORIAL_LESSONS = {
 	[TUTORIAL_STAGE.Chronicle] = {
 		id = "chronicle",
-		title = "THE INFINITE WORLDS",
-		objective = "Study the World Chronicle",
+		title = "FIND YOUR BEARING",
+		objective = "Use WASD to reach and study the World Chronicle",
+		instruction = "Move with WASD, aim the camera with your mouse, then hold E at the marked tablet.",
+		action = "MOVE: WASD  |  INTERACT: HOLD E",
 		targetId = "Chronicle",
 		targetLabel = "WORLD CHRONICLE",
 	},
 	[TUTORIAL_STAGE.Forge] = {
 		id = "forge",
 		title = "TRIAL ARMAMENTS",
-		objective = "Claim the Void Needle and Storm Charm",
+		objective = "Follow the arrow and claim trial gear from the World Forge",
+		instruction = "Hold E at the forge. The trial weapon and relic are temporary; your earned loot is permanent.",
+		action = "FOLLOW ARROW  |  INTERACT: HOLD E",
 		targetId = "Forge",
 		targetLabel = "WORLD FORGE",
 	},
 	[TUTORIAL_STAGE.EquipWeapon] = {
 		id = "equip_weapon",
 		title = "BIND A WEAPON",
-		objective = "Bind the loaned Void Needle",
+		objective = "Open Items, select Void Needle, then choose Equip",
+		instruction = "Weapons occupy the first loadout slot and determine attack power, motion, and VFX.",
+		action = "OPEN ITEMS: I  |  SELECT VOID NEEDLE  |  EQUIP",
 		targetId = "Inventory",
 		targetLabel = "EQUIP WEAPON",
 	},
 	[TUTORIAL_STAGE.FirstStrike] = {
 		id = "first_strike",
 		title = "FIRST BLOOD",
-		objective = "Land a strike on the Mossbound Worldling",
+		objective = "Follow the arrow and strike the Mossbound Worldling",
+		instruction = "Face the Worldling and attack with left-click or F. It only fights back after you hit it.",
+		action = "ATTACK: LEFT-CLICK / F",
 		targetId = "Mossbound",
 		targetLabel = "MOSSBOUND WORLDLING",
 	},
 	[TUTORIAL_STAGE.FirstCamp] = {
 		id = "rng_drop",
 		title = "LUCK AND RNG",
-		objective = "Defeat Mossbound and reveal a random drop",
+		objective = "Defeat Mossbound and claim its random item drop",
+		instruction = "Worldling drops are random. Every NPC defeat permanently adds +1 Luck for future drops.",
+		action = "DEFEAT WORLDLING  |  CLAIM DROP",
 		targetId = "Mossbound",
 		targetLabel = "MOSSBOUND WORLDLING",
 	},
 	[TUTORIAL_STAGE.EquipRelic] = {
 		id = "equip_relic",
 		title = "RELICS",
-		objective = "Bind the loaned Storm Charm",
+		objective = "Open Items and equip the loaned Riftwing Crest",
+		instruction = "Relics use a separate slot. Their power stacks with your weapon and each relic has its own aura.",
+		action = "OPEN ITEMS: I  |  SELECT RIFTWING CREST  |  EQUIP",
 		targetId = "Inventory",
 		targetLabel = "EQUIP RELIC",
 	},
 	[TUTORIAL_STAGE.RemainingCamps] = {
 		id = "remaining_camps",
 		title = "GRIND THE WORLD",
-		objective = "Break the remaining Worldling camps",
+		objective = "Follow the arrow and clear the remaining Worldling camps",
+		instruction = "Each camp has different reach and loot odds. Defeated NPCs respawn so you can keep grinding Luck and items.",
+		action = "CLEAR ALL THREE CAMP SIGILS",
 	},
 	[TUTORIAL_STAGE.ChallengeBoss] = {
 		id = "challenge_boss",
 		title = "WORLD GUARDIAN",
-		objective = "Challenge the Grove Warden",
+		objective = "Follow the arrow and challenge the Grove Warden",
+		instruction = "Hold E at the altar after all three camp sigils are bound.",
+		action = "INTERACT WITH ALTAR: HOLD E",
 		targetId = "BossAltar",
 		targetLabel = "WARDEN'S ALTAR",
 	},
@@ -136,18 +190,62 @@ local TUTORIAL_LESSONS = {
 		id = "defeat_boss",
 		title = "BOSS-BOUND LOOT",
 		objective = "Defeat the Grove Warden",
+		instruction = "Watch its warning, step outside its reach, then counterattack. The boss reward is guaranteed.",
+		action = "DODGE WARNING  |  COUNTERATTACK",
 		targetId = "Boss",
 		targetLabel = "GROVE WARDEN",
 	},
 	[TUTORIAL_STAGE.EnterPortal] = {
 		id = "enter_portal",
 		title = "THE NEXT WORLD",
-		objective = "Enter the Second Threshold",
+		objective = "Follow the arrow and enter the Second Threshold",
+		instruction = "Crossing returns the temporary trial gear. Every item and Luck point you earned remains yours.",
+		action = "ENTER WORLD 2: HOLD E",
 		targetId = "Portal",
 		targetLabel = "SECOND THRESHOLD",
 	},
 }
 local EQUIPPABLE_TYPES = { Weapon = true, Relic = true }
+
+local function validateLootConfiguration()
+	local validRarities = {}
+	for _, rarity in ipairs(RarityConfig.Order) do
+		validRarities[rarity] = true
+	end
+
+	local seenItemIds = {}
+	for index, item in ipairs(ItemDatabase.Items) do
+		assert(type(item.id) == "string" and item.id ~= "", string.format("Item %d has no valid id", index))
+		assert(not seenItemIds[item.id], string.format("Duplicate item id: %s", item.id))
+		seenItemIds[item.id] = true
+		assert(validRarities[item.rarity], string.format("Item %s has invalid rarity: %s", item.id, tostring(item.rarity)))
+		assert(type(item.weight) == "number" and item.weight >= 0, string.format("Item %s has an invalid RNG weight", item.id))
+		if item.exclusive then
+			assert(item.weight == 0, string.format("Exclusive item %s must have zero RNG weight", item.id))
+		end
+	end
+
+	for enemyKey, enemy in pairs(EnemyDatabase.Enemies) do
+		if enemy.lootPool ~= nil then
+			assert(type(enemy.lootPool) == "table" and #enemy.lootPool > 0, string.format("Enemy %s has an empty loot pool", enemyKey))
+			local seenPoolIds = {}
+			for _, itemId in ipairs(enemy.lootPool) do
+				assert(not seenPoolIds[itemId], string.format("Enemy %s has duplicate loot item %s", enemyKey, tostring(itemId)))
+				seenPoolIds[itemId] = true
+				local item = ItemDatabase.GetById(itemId)
+				assert(item, string.format("Enemy %s references missing loot item %s", enemyKey, tostring(itemId)))
+				assert(not item.exclusive, string.format("Enemy %s includes exclusive item %s in its RNG pool", enemyKey, itemId))
+				assert(item.weight > 0, string.format("Enemy %s includes zero-weight item %s in its RNG pool", enemyKey, itemId))
+			end
+		end
+
+		if enemy.guaranteedItem then
+			assert(ItemDatabase.GetById(enemy.guaranteedItem), string.format("Enemy %s has an invalid guaranteed item", enemyKey))
+		end
+	end
+end
+
+validateLootConfiguration()
 
 local function makeLeaderstats(player)
 	local leaderstats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
@@ -191,6 +289,14 @@ end
 local function markDirty(player)
 	if playerDataLoaded[player] then
 		dirtyPlayers[player] = true
+	end
+end
+
+local function syncSettingsAttributes(player)
+	local current = SettingsConfig.Sanitize(playerSettings[player])
+	playerSettings[player] = current
+	for _, definition in ipairs(SettingsConfig.Definitions) do
+		player:SetAttribute(definition.attribute, current[definition.key])
 	end
 end
 
@@ -507,19 +613,33 @@ local function rollLoot(player, enemyConfig)
 		end
 	end
 	if totalWeight <= 0 then
-		return ItemDatabase.GetById("pebble_core") or ItemDatabase.Items[1]
+		local fallbackItem = ItemDatabase.GetById("pebble_core") or ItemDatabase.Items[1]
+		return fallbackItem, {
+			dropChance = 1,
+			oneIn = 1,
+			poolSize = 1,
+			luck = luck,
+		}
 	end
 
-	local roll = math.random() * totalWeight
+	local roll = LOOT_RANDOM:NextNumber(0, totalWeight)
 	local running = 0
+	local selected = weightedItems[#weightedItems]
 	for _, weighted in ipairs(weightedItems) do
 		running += weighted.weight
 		if roll <= running then
-			return weighted.item
+			selected = weighted
+			break
 		end
 	end
 
-	return ItemDatabase.Items[1]
+	local dropChance = math.clamp(selected.weight / totalWeight, 0, 1)
+	return selected.item, {
+		dropChance = dropChance,
+		oneIn = dropChance > 0 and (1 / dropChance) or math.huge,
+		poolSize = #weightedItems,
+		luck = luck,
+	}
 end
 
 local function getUpgradeLevel(player, itemId)
@@ -559,6 +679,59 @@ local function getEquipment(player)
 	return equipment
 end
 
+local function getEquippedWeaponItem(player)
+	local weaponId = getEquipment(player).Weapon
+	local item = weaponId and ItemDatabase.GetById(weaponId)
+	return item and item.type == "Weapon" and item or nil
+end
+
+local function isBowEquipped(player)
+	local item = getEquippedWeaponItem(player)
+	return item ~= nil and item.weaponClass == "Bow"
+end
+
+local function getBowState(player)
+	local state = playerBowStates[player]
+	if not state then
+		state = {
+			ammo = CombatConfig.Bow.MaxAmmo,
+			charging = false,
+			chargeStartedAt = 0,
+			lastShotAt = -math.huge,
+			reloading = false,
+			reloadToken = 0,
+		}
+		playerBowStates[player] = state
+	end
+	return state
+end
+
+local function syncBowAttributes(player)
+	local equipped = isBowEquipped(player)
+	local state = equipped and getBowState(player) or playerBowStates[player]
+	if not equipped then
+		if state then
+			state.charging = false
+			state.reloading = false
+			state.reloadToken += 1
+		end
+		player:SetAttribute("BowAmmo", 0)
+		player:SetAttribute("BowMaxAmmo", CombatConfig.Bow.MaxAmmo)
+		player:SetAttribute("BowCharging", false)
+		player:SetAttribute("BowReloading", false)
+		player:SetAttribute("BowReloadEndsAt", 0)
+		return
+	end
+
+	player:SetAttribute("BowAmmo", state.ammo)
+	player:SetAttribute("BowMaxAmmo", CombatConfig.Bow.MaxAmmo)
+	player:SetAttribute("BowCharging", state.charging)
+	player:SetAttribute("BowReloading", state.reloading)
+	if not state.reloading then
+		player:SetAttribute("BowReloadEndsAt", 0)
+	end
+end
+
 local function syncEquipmentAttributes(player)
 	local equipment = getEquipment(player)
 	for _, slotName in ipairs({ "Weapon", "Relic" }) do
@@ -567,6 +740,7 @@ local function syncEquipmentAttributes(player)
 		player:SetAttribute("Equipped" .. slotName .. "UpgradeLevel", itemId and getUpgradeLevel(player, itemId) or 0)
 		player:SetAttribute("Equipped" .. slotName .. "FusionRank", itemId and getFusionRank(player, itemId) or 0)
 	end
+	syncBowAttributes(player)
 end
 
 local function getEquippedDamage(player)
@@ -596,8 +770,20 @@ local function getEnergyDamage(player)
 	return energy and math.floor(energy.Value / 120) or 0
 end
 
+local function getShopDamageBonus(player)
+	local expiresAt = tonumber(player:GetAttribute("ShopDamageBonusExpiresAt")) or 0
+	if expiresAt <= Workspace:GetServerTimeNow() then
+		if (tonumber(player:GetAttribute("ShopDamageBonus")) or 0) > 0 then
+			player:SetAttribute("ShopDamageBonus", 0)
+			player:SetAttribute("ShopDamageBonusExpiresAt", 0)
+		end
+		return 0
+	end
+	return math.max(0, math.floor(tonumber(player:GetAttribute("ShopDamageBonus")) or 0))
+end
+
 local function getAttackDamage(player)
-	return BASE_DAMAGE + getEnergyDamage(player) + getEquippedDamage(player)
+	return BASE_DAMAGE + getEnergyDamage(player) + getEquippedDamage(player) + getShopDamageBonus(player)
 end
 
 local function buildInventorySnapshot(player)
@@ -605,6 +791,7 @@ local function buildInventorySnapshot(player)
 	local equipment = getEquipment(player)
 	local loanState = playerTutorialLoans[player]
 	local loanCounts = loanState and loanState.counts or {}
+	local studioTestCounts = playerStudioTestGrants[player] or {}
 	local entries = {}
 	local totalItems = 0
 	local uniqueItems = 0
@@ -612,8 +799,10 @@ local function buildInventorySnapshot(player)
 	for _, item in ipairs(ItemDatabase.Items) do
 		local count = counts[item.id] or 0
 		local loanCount = math.max(0, loanCounts[item.id] or 0)
-		local persistentCount = math.max(0, count - loanCount)
+		local studioTestCount = math.max(0, studioTestCounts[item.id] or 0)
+		local persistentCount = math.max(0, count - loanCount - studioTestCount)
 		local isTutorialLoan = loanCount > 0
+		local isStudioTestItem = studioTestCount > 0
 		local baseDescription = item.description or "A relic recovered from an unstable world."
 		local upgradeLevel = getUpgradeLevel(player, item.id)
 		local fusionRank = getFusionRank(player, item.id)
@@ -627,11 +816,15 @@ local function buildInventorySnapshot(player)
 		table.insert(entries, {
 			id = item.id,
 			name = item.name,
-			description = isTutorialLoan
-				and ("TEMPORARY TUTORIAL LOAN. It returns when the tutorial ends or you cross the threshold. " .. baseDescription)
-				or baseDescription,
+			description = isStudioTestItem
+				and ("STUDIO TEST ITEM. This temporary copy is never saved. " .. baseDescription)
+				or (isTutorialLoan
+					and ("TEMPORARY TUTORIAL LOAN. It returns when the tutorial ends or you cross the threshold. " .. baseDescription)
+					or baseDescription),
 			isTutorialLoan = isTutorialLoan,
 			tutorialLoanCount = loanCount,
+			isStudioTestItem = isStudioTestItem,
+			studioTestCount = studioTestCount,
 			persistentCount = persistentCount,
 			modelName = item.modelName or item.id,
 			type = item.type,
@@ -708,9 +901,39 @@ local function getTutorialLoanCount(player, itemId)
 	return loanState and loanState.counts and math.max(0, loanState.counts[itemId] or 0) or 0
 end
 
+local function getStudioTestGrantCount(player, itemId)
+	local grants = playerStudioTestGrants[player]
+	return grants and math.max(0, grants[itemId] or 0) or 0
+end
+
 local function getPersistentItemCount(player, itemId)
 	local counts = playerInventory[player] or {}
-	return math.max(0, (counts[itemId] or 0) - getTutorialLoanCount(player, itemId))
+	return math.max(
+		0,
+		(counts[itemId] or 0) - getTutorialLoanCount(player, itemId) - getStudioTestGrantCount(player, itemId)
+	)
+end
+
+local function grantStudioTestInventory(player)
+	if not STUDIO_TEST_FULL_INVENTORY or not RunService:IsStudio() then
+		player:SetAttribute("StudioTestInventoryActive", false)
+		return false
+	end
+	if playerStudioTestGrants[player] then
+		player:SetAttribute("StudioTestInventoryActive", true)
+		return false
+	end
+
+	local counts = playerInventory[player] or {}
+	local grants = {}
+	playerInventory[player] = counts
+	for _, item in ipairs(ItemDatabase.Items) do
+		counts[item.id] = (counts[item.id] or 0) + STUDIO_TEST_ITEM_COUNT
+		grants[item.id] = STUDIO_TEST_ITEM_COUNT
+	end
+	playerStudioTestGrants[player] = grants
+	player:SetAttribute("StudioTestInventoryActive", true)
+	return true
 end
 
 local function grantTutorialLoadout(player)
@@ -743,10 +966,7 @@ local function grantTutorialLoadout(player)
 		end
 	end
 
-	equipment.Weapon = TUTORIAL_WEAPON_ID
-	equipment.Relic = TUTORIAL_RELIC_ID
 	player:SetAttribute("TutorialTrialGearActive", true)
-	syncEquipmentAttributes(player)
 	sendInventorySnapshot(player)
 	return grantedAny
 end
@@ -823,6 +1043,8 @@ local function buildTutorialState(progress)
 		id = lesson and lesson.id or "unknown",
 		title = lesson and lesson.title or "PATH OF INITIATION",
 		objective = lesson and lesson.objective or "Follow the path through the grove",
+		instruction = lesson and lesson.instruction or "Follow the marked objective.",
+		action = lesson and lesson.action or "FOLLOW THE OBJECTIVE ARROW",
 		targetId = targetId,
 		targetLabel = targetLabel,
 	}
@@ -933,6 +1155,9 @@ local function grantItemDrop(player, item, energyReward, dropContext)
 		revealStyle = dropContext.revealStyle,
 		luck = leaderstats.Luck.Value,
 		luckGained = math.max(0, tonumber(dropContext.luckGained) or 0),
+		dropChance = math.clamp(tonumber(dropContext.dropChance) or 0, 0, 1),
+		oneIn = math.max(1, tonumber(dropContext.oneIn) or 1),
+		poolSize = math.max(0, math.floor(tonumber(dropContext.poolSize) or 0)),
 		worldId = "fractured_grove",
 	})
 	sendInventorySnapshot(player)
@@ -970,12 +1195,15 @@ local function awardDefeat(player, enemy)
 			text = "Warden's Bough claimed. The Second Threshold is open.",
 		})
 	else
-		local randomItem = rollLoot(player, config)
+		local randomItem, rollInfo = rollLoot(player, config)
 		grantItemDrop(player, randomItem, config.energyReward, {
 			source = config.name or "Worldling",
 			isRandom = true,
 			revealStyle = "Rng",
 			luckGained = luckGained,
+			dropChance = rollInfo.dropChance,
+			oneIn = rollInfo.oneIn,
+			poolSize = rollInfo.poolSize,
 		})
 		if type(campId) == "string" and campId ~= "" and not progress.camps[campId] then
 			progress.camps[campId] = true
@@ -992,12 +1220,12 @@ local function awardDefeat(player, enemy)
 
 		local clearedCount = countCampClears(progress)
 		if progress.tutorialStage <= TUTORIAL_STAGE.FirstCamp and progress.camps.Mossbound then
-			if clearedCount >= #CAMP_ORDER then
-				progress.tutorialStage = TUTORIAL_STAGE.ChallengeBoss
-			else
-				progress.tutorialStage = TUTORIAL_STAGE.RemainingCamps
-			end
-			markDirty(player)
+			advanceTutorial(
+				player,
+				TUTORIAL_STAGE.EquipRelic,
+				"RANDOM SPOIL CLAIMED",
+				"Now open Items, select the loaned Riftwing Crest, and equip it in the relic slot."
+			)
 		elseif progress.tutorialStage == TUTORIAL_STAGE.RemainingCamps and clearedCount >= #CAMP_ORDER then
 			progress.tutorialStage = TUTORIAL_STAGE.ChallengeBoss
 			markDirty(player)
@@ -1348,6 +1576,148 @@ local function findNearestEnemy(player)
 	return nearest
 end
 
+local function buildShopState(player)
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local energy = leaderstats and leaderstats:FindFirstChild("Energy")
+	local luck = leaderstats and leaderstats:FindFirstChild("Luck")
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local damageBonus = getShopDamageBonus(player)
+	local expiresAt = damageBonus > 0 and (tonumber(player:GetAttribute("ShopDamageBonusExpiresAt")) or 0) or 0
+
+	return {
+		energy = energy and energy.Value or 0,
+		luck = luck and luck.Value or 0,
+		health = humanoid and math.max(0, humanoid.Health) or 0,
+		maxHealth = humanoid and math.max(0, humanoid.MaxHealth) or 0,
+		damageBonus = damageBonus,
+		damageBonusExpiresAt = expiresAt,
+	}
+end
+
+local function shopResponse(player, ok, message, offerId)
+	return {
+		ok = ok,
+		message = message,
+		offerId = offerId,
+		state = buildShopState(player),
+	}
+end
+
+local function purchaseShopOffer(player, offerId)
+	local offer = ShopConfig.GetById(offerId)
+	if not offer then
+		return shopResponse(player, false, "That offering is not known to this altar.", offerId)
+	end
+
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local energy = leaderstats and leaderstats:FindFirstChild("Energy")
+	local luck = leaderstats and leaderstats:FindFirstChild("Luck")
+	if not energy or not luck then
+		return shopResponse(player, false, "Your Essence has not settled yet.", offerId)
+	end
+	if energy.Value < offer.cost then
+		return shopResponse(
+			player,
+			false,
+			"You need " .. tostring(offer.cost - energy.Value) .. " more Essence.",
+			offerId
+		)
+	end
+
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if offer.effect == "Heal" then
+		if not humanoid or humanoid.Health <= 0 then
+			return shopResponse(player, false, "The gourd cannot reach you in this state.", offerId)
+		end
+		if humanoid.Health >= humanoid.MaxHealth then
+			return shopResponse(player, false, "Your health is already full.", offerId)
+		end
+	elseif offer.effect ~= "Luck" and offer.effect ~= "DamageBuff" then
+		return shopResponse(player, false, "This offering has lost its inscription.", offerId)
+	end
+
+	energy.Value -= offer.cost
+	local message
+	if offer.effect == "Heal" then
+		local healthBefore = humanoid.Health
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + offer.amount)
+		local restored = math.max(0, math.floor(humanoid.Health - healthBefore + 0.5))
+		message = offer.name .. " restored " .. tostring(restored) .. " health."
+	elseif offer.effect == "Luck" then
+		luck.Value = math.clamp(luck.Value + offer.amount, 0, 1000000)
+		message = offer.name .. " raised your Luck to " .. tostring(luck.Value) .. "."
+	elseif offer.effect == "DamageBuff" then
+		local now = Workspace:GetServerTimeNow()
+		local currentExpiresAt = tonumber(player:GetAttribute("ShopDamageBonusExpiresAt")) or 0
+		local expiresAt = math.max(now, currentExpiresAt) + offer.duration
+		player:SetAttribute("ShopDamageBonus", offer.amount)
+		player:SetAttribute("ShopDamageBonusExpiresAt", expiresAt)
+		message = offer.name .. " grants +" .. tostring(offer.amount) .. " attack for five minutes."
+
+		task.delay(math.max(0, expiresAt - now) + 0.1, function()
+			if player.Parent
+				and (tonumber(player:GetAttribute("ShopDamageBonusExpiresAt")) or 0) <= Workspace:GetServerTimeNow() then
+				player:SetAttribute("ShopDamageBonus", 0)
+				player:SetAttribute("ShopDamageBonusExpiresAt", 0)
+				sendInventorySnapshot(player)
+			end
+		end)
+	end
+
+	markDirty(player)
+	sendInventorySnapshot(player)
+	return shopResponse(player, true, message, offerId)
+end
+
+local function settingsResponse(player, ok, message)
+	return {
+		ok = ok,
+		message = message,
+		settings = SettingsConfig.Sanitize(playerSettings[player]),
+	}
+end
+
+SettingsAction.OnServerInvoke = function(player, action, patch)
+	if type(action) ~= "string" then
+		return settingsResponse(player, false, "Invalid settings request.")
+	end
+	if not playerDataLoaded[player] then
+		return settingsResponse(player, false, "Your settings are still loading.")
+	end
+	if action == "Get" then
+		return settingsResponse(player, true, "Settings loaded.")
+	end
+	if action ~= "Update" or type(patch) ~= "table" then
+		return settingsResponse(player, false, "Invalid settings update.")
+	end
+
+	local now = os.clock()
+	local lastAction = lastSettingsActionAt[player]
+	if lastAction and now - lastAction < SETTINGS_ACTION_COOLDOWN then
+		return settingsResponse(player, false, "Let the settings settle for a moment.")
+	end
+	lastSettingsActionAt[player] = now
+
+	local accepted = {}
+	local acceptedCount = 0
+	for key, value in pairs(patch) do
+		if acceptedCount >= #SettingsConfig.Definitions then break end
+		if type(key) == "string" and SettingsConfig.GetDefinition(key) then
+			accepted[key] = value
+			acceptedCount += 1
+		end
+	end
+	if acceptedCount == 0 then
+		return settingsResponse(player, false, "No recognized settings were supplied.")
+	end
+
+	playerSettings[player] = SettingsConfig.Merge(playerSettings[player], accepted)
+	syncSettingsAttributes(player)
+	markDirty(player)
+	return settingsResponse(player, true, "Settings saved.")
+end
+
 local function inventoryResponse(player, ok, message)
 	return {
 		ok = ok,
@@ -1370,6 +1740,10 @@ InventoryAction.OnServerInvoke = function(player, action, itemId)
 		return inventoryResponse(player, false, "Let the cache settle for a moment.")
 	end
 	lastInventoryActionAt[player] = now
+
+	if action == "shop_purchase" then
+		return purchaseShopOffer(player, itemId)
+	end
 
 	local item = ItemDatabase.GetById(itemId)
 	local counts = playerInventory[player] or {}
@@ -1556,7 +1930,7 @@ local function sanitizeWorldProgress(rawProgress)
 
 	local savedStage = tonumber(rawProgress.tutorialStage)
 	local savedVersion = math.floor(tonumber(rawProgress.tutorialVersion) or 0)
-	if savedStage and savedVersion == TUTORIAL_VERSION then
+	if savedStage and (savedVersion == TUTORIAL_VERSION or savedVersion == 2) then
 		sanitized.tutorialStage = math.clamp(
 			math.floor(savedStage),
 			TUTORIAL_STAGE.Chronicle,
@@ -1597,16 +1971,8 @@ local function applyPlayerData(player, data)
 	playerFusionRanks[player] = sanitizeProgression(data.fusions, counts, ProgressionConfig.NormalizeFusionRank)
 	playerWorldProgress[player] = sanitizeWorldProgress(data.world1)
 	playerEquipment[player] = sanitizeEquipment(data.equipment, counts)
-	local tutorialProgress = playerWorldProgress[player]
-	local equipment = playerEquipment[player]
-	if tutorialProgress.tutorialStage == TUTORIAL_STAGE.EquipWeapon then
-		tutorialProgress.tutorialStage = TUTORIAL_STAGE.FirstStrike
-	elseif tutorialProgress.tutorialStage == TUTORIAL_STAGE.EquipRelic then
-		tutorialProgress.tutorialStage = countCampClears(tutorialProgress) >= #CAMP_ORDER
-			and TUTORIAL_STAGE.ChallengeBoss
-			or TUTORIAL_STAGE.RemainingCamps
-	end
-
+	playerSettings[player] = SettingsConfig.Sanitize(data.settings)
+	syncSettingsAttributes(player)
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local energy = leaderstats and leaderstats:FindFirstChild("Energy")
 	local luck = leaderstats and leaderstats:FindFirstChild("Luck")
@@ -1646,6 +2012,10 @@ local function serializePlayerData(player)
 		local persistentCount = math.max(0, (savedInventory[itemId] or 0) - math.max(0, loanCount))
 		savedInventory[itemId] = persistentCount > 0 and persistentCount or nil
 	end
+	for itemId, testCount in pairs(playerStudioTestGrants[player] or {}) do
+		local persistentCount = math.max(0, (savedInventory[itemId] or 0) - math.max(0, testCount))
+		savedInventory[itemId] = persistentCount > 0 and persistentCount or nil
+	end
 
 	local function persistentEquipmentId(slotName)
 		local currentItemId = equipment[slotName]
@@ -1662,7 +2032,7 @@ local function serializePlayerData(player)
 	end
 
 	return {
-		version = 5,
+		version = 6,
 		inventory = savedInventory,
 		upgrades = sanitizeProgression(playerUpgradeLevels[player], savedInventory, ProgressionConfig.NormalizeUpgradeLevel),
 		fusions = sanitizeProgression(playerFusionRanks[player], savedInventory, ProgressionConfig.NormalizeFusionRank),
@@ -1673,6 +2043,7 @@ local function serializePlayerData(player)
 		energy = energy and energy.Value or 0,
 		luck = luck and luck.Value or 5,
 		worldFragments = getWorldFragments(player),
+		settings = SettingsConfig.Sanitize(playerSettings[player]),
 		world1 = {
 			camps = savedCamps,
 			bossDefeated = worldProgress.bossDefeated == true,
@@ -1712,6 +2083,8 @@ local function onPlayerAdded(player)
 	playerEquipment[player] = { Weapon = nil, Relic = nil }
 	playerUpgradeLevels[player] = {}
 	playerFusionRanks[player] = {}
+	playerSettings[player] = SettingsConfig.Default()
+	syncSettingsAttributes(player)
 	playerWorldProgress[player] = {
 		camps = {},
 		bossDefeated = false,
@@ -1727,6 +2100,7 @@ local function onPlayerAdded(player)
 	dirtyPlayers[player] = false
 	player:SetAttribute("PlayerDataLoaded", true)
 	player:SetAttribute("DataPersistenceAvailable", persistenceAvailable)
+	grantStudioTestInventory(player)
 	local tutorialProgress = getWorldProgress(player)
 	if tutorialProgress.tutorialStage >= TUTORIAL_STAGE.Forge
 		and tutorialProgress.tutorialStage < TUTORIAL_STAGE.Complete then
@@ -1765,14 +2139,18 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	savePlayerData(player, true)
-	lastAttackAt[player] = nil
+	playerCombatCombos[player] = nil
+	playerBowStates[player] = nil
 	lastInventoryActionAt[player] = nil
+	lastSettingsActionAt[player] = nil
 	playerInventory[player] = nil
 	playerEquipment[player] = nil
 	playerUpgradeLevels[player] = nil
 	playerFusionRanks[player] = nil
 	playerWorldProgress[player] = nil
 	playerTutorialLoans[player] = nil
+	playerStudioTestGrants[player] = nil
+	playerSettings[player] = nil
 	playerDataLoaded[player] = nil
 	dirtyPlayers[player] = nil
 	savingPlayers[player] = nil
@@ -1807,20 +2185,12 @@ game:BindToClose(function()
 	end
 end)
 
-AttackEnemy.OnServerEvent:Connect(function(player)
-	if not playerDataLoaded[player] then return end
-	local now = os.clock()
-	if lastAttackAt[player] and now - lastAttackAt[player] < ATTACK_COOLDOWN then
-		return
-	end
-	lastAttackAt[player] = now
-	WeaponAttackBroadcast:FireAllClients(player, player:GetAttribute("EquippedWeaponId"))
-
-	local enemy = findNearestEnemy(player)
-	if not enemy then return end
-
+local function applyPlayerDamageToEnemy(player, enemy, damage, context)
+	if not player or not player.Parent or not playerDataLoaded[player] then return false end
+	if not enemy or not enemy.Parent or not enemy:GetAttribute("Alive") then return false end
 	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then return end
+	if not humanoid or humanoid.Health <= 0 then return false end
+	context = type(context) == "table" and context or {}
 
 	local state = enemyStates[enemy]
 	if state then
@@ -1830,8 +2200,8 @@ AttackEnemy.OnServerEvent:Connect(function(player)
 		setCampRangeVisible(state.spawnPart, true)
 	end
 
-	local damage = getAttackDamage(player)
-
+	damage = math.max(1, math.floor(tonumber(damage) or 1))
+	local enemyPosition = enemy.PrimaryPart and enemy.PrimaryPart.Position or nil
 	humanoid:TakeDamage(damage)
 	if getWorldProgress(player).tutorialStage == TUTORIAL_STAGE.FirstStrike
 		and enemy:GetAttribute("CampId") == "Mossbound" then
@@ -1847,8 +2217,13 @@ AttackEnemy.OnServerEvent:Connect(function(player)
 		health = math.max(humanoid.Health, 0),
 		maxHealth = humanoid.MaxHealth,
 		damage = damage,
+		comboStage = context.comboStage or 1,
+		finisher = context.finisher == true,
 		hitConfirmed = true,
-		enemyPosition = enemy.PrimaryPart and enemy.PrimaryPart.Position or nil,
+		enemyPosition = enemyPosition,
+		projectile = context.projectile == true,
+		bowPattern = context.bowPattern,
+		chargeAlpha = context.chargeAlpha,
 	})
 
 	if humanoid.Health <= 0 and enemy:GetAttribute("Alive") then
@@ -1876,6 +2251,280 @@ AttackEnemy.OnServerEvent:Connect(function(player)
 			respawnEnemy(spawnPart)
 		end
 	end
+	return true
+end
+
+local function finiteUnitDirection(value, fallback)
+	if typeof(value) ~= "Vector3"
+		or value.X ~= value.X or value.Y ~= value.Y or value.Z ~= value.Z
+		or value.Magnitude < 0.001 then
+		return fallback.Unit
+	end
+	return value.Unit
+end
+
+local function bowMuzzlePosition(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then return nil end
+	local container = character:FindFirstChild("EquippedItemVisuals")
+	local model = container and container:FindFirstChild("WeaponVisual")
+	local nock = model and model:FindFirstChild("AstralNock", true)
+	if nock and nock:IsA("BasePart") then
+		return nock.Position
+	end
+	local hand = character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")
+	return hand and hand.Position or root.CFrame:PointToWorldSpace(Vector3.new(0, 1, -1))
+end
+
+local function aimAssistBowDirection(origin, requestedDirection)
+	local maxRange = CombatConfig.Bow.Range
+	local minimumDot = math.cos(math.rad(CombatConfig.Bow.AimAssistDegrees))
+	local bestDirection = requestedDirection
+	local bestScore = math.huge
+	for _, enemy in ipairs(NPCs:GetChildren()) do
+		local humanoid = enemy:FindFirstChildOfClass("Humanoid")
+		local enemyRoot = enemy.PrimaryPart
+		if humanoid and enemyRoot and humanoid.Health > 0 and enemy:GetAttribute("Alive") then
+			local toTarget = enemyRoot.Position - origin
+			local distance = toTarget.Magnitude
+			if distance > 0.001 and distance <= maxRange then
+				local direction = toTarget.Unit
+				local alignment = direction:Dot(requestedDirection)
+				if alignment >= minimumDot then
+					local score = (1 - alignment) * 1000 + distance * 0.01
+					if score < bestScore then
+						bestScore = score
+						bestDirection = direction
+					end
+				end
+			end
+		end
+	end
+	return bestDirection
+end
+
+local function rotateBowDirection(direction, degrees)
+	local radians = math.rad(degrees)
+	local cosine = math.cos(radians)
+	local sine = math.sin(radians)
+	return Vector3.new(
+		direction.X * cosine - direction.Z * sine,
+		direction.Y,
+		direction.X * sine + direction.Z * cosine
+	).Unit
+end
+
+local function bowRaycastEndpoint(origin, direction, character)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, NPCs }
+	params.IgnoreWater = true
+	local result = Workspace:Raycast(origin, direction * CombatConfig.Bow.Range, params)
+	if result then
+		return result.Position, (result.Position - origin).Magnitude
+	end
+	return origin + direction * CombatConfig.Bow.Range, CombatConfig.Bow.Range
+end
+
+local function collectBowHits(origin, direction, pierceCount, maxDistance)
+	local candidates = {}
+	for _, enemy in ipairs(NPCs:GetChildren()) do
+		local humanoid = enemy:FindFirstChildOfClass("Humanoid")
+		local enemyRoot = enemy.PrimaryPart
+		if humanoid and enemyRoot and humanoid.Health > 0 and enemy:GetAttribute("Alive") then
+			local offset = enemyRoot.Position - origin
+			local projection = offset:Dot(direction)
+			if projection > 0 and projection <= math.min(maxDistance or CombatConfig.Bow.Range, CombatConfig.Bow.Range) then
+				local closestPoint = origin + direction * projection
+				local targetRadius = CombatConfig.Bow.HitRadius + math.max(enemyRoot.Size.X, enemyRoot.Size.Z) * 0.3
+				if (enemyRoot.Position - closestPoint).Magnitude <= targetRadius then
+					table.insert(candidates, {
+						enemy = enemy,
+						projection = projection,
+						position = enemyRoot.Position,
+					})
+				end
+			end
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.projection < b.projection
+	end)
+	local hits = {}
+	for index = 1, math.min(#candidates, math.max(1, pierceCount or 1)) do
+		table.insert(hits, candidates[index])
+	end
+	return hits
+end
+
+local function beginBowReload(player, state)
+	if state.reloading or state.ammo >= CombatConfig.Bow.MaxAmmo then return end
+	state.charging = false
+	state.reloading = true
+	state.reloadToken += 1
+	local token = state.reloadToken
+	player:SetAttribute("BowReloadEndsAt", Workspace:GetServerTimeNow() + CombatConfig.Bow.ReloadDuration)
+	syncBowAttributes(player)
+	task.delay(CombatConfig.Bow.ReloadDuration, function()
+		if not player.Parent or playerBowStates[player] ~= state or state.reloadToken ~= token then return end
+		state.ammo = CombatConfig.Bow.MaxAmmo
+		state.reloading = false
+		syncBowAttributes(player)
+	end)
+end
+
+local function handleBowAttack(player, request)
+	request = type(request) == "table" and request or {}
+	local action = request.action
+	local state = getBowState(player)
+	local now = os.clock()
+
+	if action == "BowChargeStart" then
+		if state.reloading then return end
+		if state.ammo <= 0 then
+			beginBowReload(player, state)
+			return
+		end
+		if now - state.lastShotAt < CombatConfig.Bow.ShotCooldown then return end
+		if state.charging then return end
+		state.charging = true
+		state.chargeStartedAt = now
+		syncBowAttributes(player)
+		return
+	elseif action == "BowChargeCancel" then
+		state.charging = false
+		syncBowAttributes(player)
+		return
+	elseif action ~= "BowRelease" or not state.charging then
+		return
+	end
+
+	state.charging = false
+	if state.reloading or state.ammo <= 0 or now - state.lastShotAt < CombatConfig.Bow.ShotCooldown then
+		syncBowAttributes(player)
+		if state.ammo <= 0 then beginBowReload(player, state) end
+		return
+	end
+
+	local drawDuration = math.clamp(now - state.chargeStartedAt, 0, CombatConfig.Bow.MaximumDrawTime)
+	local chargeAlpha = CombatConfig.GetBowChargeAlpha(drawDuration)
+	local patternName, pattern = CombatConfig.GetBowPattern(chargeAlpha)
+	if state.ammo < pattern.ammoCost then
+		patternName = chargeAlpha >= CombatConfig.Bow.QuickThreshold and "Power" or "Quick"
+		pattern = CombatConfig.Bow.Patterns[patternName]
+	end
+	if state.ammo < pattern.ammoCost then
+		beginBowReload(player, state)
+		return
+	end
+
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local origin = bowMuzzlePosition(player)
+	if not root or not humanoid or humanoid.Health <= 0 or not origin then
+		syncBowAttributes(player)
+		return
+	end
+
+	state.ammo -= pattern.ammoCost
+	state.lastShotAt = now
+	syncBowAttributes(player)
+	local requestedDirection = finiteUnitDirection(request.aimDirection, root.CFrame.LookVector)
+	local centerDirection = aimAssistBowDirection(origin, requestedDirection)
+	local baseDamage = getAttackDamage(player)
+	local stageConfig, comboStage = CombatConfig.GetStage(pattern.stage)
+	local projectiles = {}
+	local middleIndex = (pattern.arrowCount + 1) * 0.5
+
+	for arrowIndex = 1, pattern.arrowCount do
+		local spread = (arrowIndex - middleIndex) * pattern.spreadDegrees
+		local direction = rotateBowDirection(centerDirection, spread)
+		local pierceCount = arrowIndex == middleIndex and (pattern.centerPierce or pattern.pierce) or pattern.pierce
+		local endpoint, maxDistance = bowRaycastEndpoint(origin, direction, character)
+		local hits = collectBowHits(origin, direction, pierceCount, maxDistance)
+		local hitPositions = {}
+		for hitIndex, hit in ipairs(hits) do
+			table.insert(hitPositions, hit.position)
+			local multiplier
+			if patternName == "Starburst" then
+				multiplier = 0.72 + chargeAlpha * 0.08
+			elseif patternName == "Power" then
+				multiplier = 1.1 + chargeAlpha * 0.55
+			else
+				multiplier = 0.82 + chargeAlpha * 0.25
+			end
+			multiplier *= math.max(0.55, 1 - (hitIndex - 1) * 0.18)
+			local damage = math.max(1, math.floor(baseDamage * multiplier + 0.5))
+			local travelTime = hit.projection / pattern.projectileSpeed
+			task.delay(travelTime, function()
+				applyPlayerDamageToEnemy(player, hit.enemy, damage, {
+					comboStage = comboStage,
+					finisher = stageConfig.finisher,
+					projectile = true,
+					bowPattern = patternName,
+					chargeAlpha = chargeAlpha,
+				})
+			end)
+		end
+		table.insert(projectiles, {
+			origin = origin,
+			targetPosition = endpoint,
+			direction = direction,
+			speed = pattern.projectileSpeed,
+			arrowIndex = arrowIndex,
+			hitPositions = hitPositions,
+		})
+	end
+
+	playerCombatCombos[player] = { stage = comboStage, lastAttackAt = now }
+	WeaponAttackBroadcast:FireAllClients(player, player:GetAttribute("EquippedWeaponId"), comboStage, {
+		kind = "Bow",
+		pattern = patternName,
+		chargeAlpha = chargeAlpha,
+		projectiles = projectiles,
+		ammo = state.ammo,
+		maxAmmo = CombatConfig.Bow.MaxAmmo,
+	})
+	if state.ammo <= 0 then
+		beginBowReload(player, state)
+	end
+end
+
+AttackEnemy.OnServerEvent:Connect(function(player, request)
+	if not playerDataLoaded[player] then return end
+	local equippedWeapon = getEquippedWeaponItem(player)
+	if equippedWeapon and equippedWeapon.weaponClass == "Bow" then
+		handleBowAttack(player, request)
+		return
+	elseif type(request) == "table" then
+		return
+	end
+
+	local now = os.clock()
+	local combo = playerCombatCombos[player] or {
+		stage = 0,
+		lastAttackAt = -math.huge,
+	}
+	local previousStage = combo.stage > 0 and combo.stage or 1
+	local previousConfig = CombatConfig.GetStage(previousStage)
+	if now - combo.lastAttackAt < previousConfig.cooldown then return end
+
+	local comboStage = CombatConfig.NextStage(combo.stage, now - combo.lastAttackAt)
+	local stageConfig = CombatConfig.GetStage(comboStage)
+	combo.stage = comboStage
+	combo.lastAttackAt = now
+	playerCombatCombos[player] = combo
+	WeaponAttackBroadcast:FireAllClients(player, player:GetAttribute("EquippedWeaponId"), comboStage)
+
+	local enemy = findNearestEnemy(player)
+	if not enemy then return end
+	local damage = math.max(1, math.floor(getAttackDamage(player) * stageConfig.damageMultiplier + 0.5))
+	applyPlayerDamageToEnemy(player, enemy, damage, {
+		comboStage = comboStage,
+		finisher = stageConfig.finisher,
+	})
 end)
 
 WorldProgressUpdated.OnServerEvent:Connect(function(player, action)
@@ -1897,6 +2546,23 @@ local portalPrompt = portalModel and portalModel:FindFirstChild("PortalPrompt", 
 local previewModel = worldInteractives and worldInteractives:FindFirstChild("World2Preview")
 local returnPrompt = previewModel and previewModel:FindFirstChild("ReturnPrompt", true)
 local bossSpawn = EnemySpawns:FindFirstChild("GroveWardenSpawn")
+
+local tutorialPrompts = {
+	{ prompt = chroniclePrompt, actionText = "Study Chronicle" },
+	{ prompt = forgePrompt, actionText = "Claim Trial Gear" },
+	{ prompt = bossPrompt, actionText = "Challenge Warden" },
+	{ prompt = portalPrompt, actionText = "Enter Threshold" },
+}
+for _, entry in ipairs(tutorialPrompts) do
+	local prompt = entry.prompt
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0.18
+		prompt.MaxActivationDistance = math.max(prompt.MaxActivationDistance, 14)
+		prompt.RequiresLineOfSight = false
+		prompt.ActionText = entry.actionText
+	end
+end
 
 local function sendWorldMessage(player, title, message)
 	WorldInteraction:FireClient(player, {
@@ -1929,20 +2595,24 @@ if forgePrompt and forgePrompt:IsA("ProximityPrompt") then
 			return
 		end
 		if progress.tutorialStage >= TUTORIAL_STAGE.Complete then
-			sendWorldMessage(player, "TRIAL CONCLUDED", "The Forge's tutorial armaments have already returned.")
+			sendWorldMessage(
+				player,
+				"ALTAR AWAKENED",
+				"Spend Essence on healing, permanent Luck, and temporary battle blessings."
+			)
 			return
 		end
 
 		grantTutorialLoadout(player)
-		if progress.tutorialStage <= TUTORIAL_STAGE.EquipWeapon then
+		if progress.tutorialStage == TUTORIAL_STAGE.Forge then
 			advanceTutorial(
 				player,
-				TUTORIAL_STAGE.FirstStrike,
-				"TRIAL ARMAMENTS BOUND",
-				"Void Needle and Storm Charm are equipped as temporary loans. They return when the tutorial ends or you cross the threshold."
+				TUTORIAL_STAGE.EquipWeapon,
+				"TRIAL GEAR CLAIMED",
+				"Open Items, select the Void Needle, and press Equip. The loaned gear returns when the tutorial ends."
 			)
 		else
-			sendWorldMessage(player, "TRIAL LOADOUT ACTIVE", "Void Needle and Storm Charm remain loaned until you cross the threshold.")
+			sendWorldMessage(player, "TRIAL GEAR READY", "Open Items to equip the Void Needle or Riftwing Crest tutorial loan.")
 			sendWorldProgress(player)
 		end
 	end)

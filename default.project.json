@@ -57,6 +57,16 @@
         "$className": "ScreenGui",
         "$path": "src/StarterGui/InventoryGui",
         "$ignoreUnknownInstances": true
+      },
+      "ShopGui": {
+        "$className": "ScreenGui",
+        "$path": "src/StarterGui/ShopGui",
+        "$ignoreUnknownInstances": true
+      },
+      "SettingsGui": {
+        "$className": "ScreenGui",
+        "$path": "src/StarterGui/SettingsGui",
+        "$ignoreUnknownInstances": true
       }
     }
   }

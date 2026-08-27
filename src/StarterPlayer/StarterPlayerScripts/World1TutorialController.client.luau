@@ -25,6 +25,58 @@ local guidance = Instance.new("Folder")
 guidance.Name = "_LocalTutorialGuidance"
 guidance.Parent = Workspace
 
+local oldDirectionGui = playerGui:FindFirstChild("TutorialDirectionGui")
+if oldDirectionGui then oldDirectionGui:Destroy() end
+
+local directionGui = Instance.new("ScreenGui")
+directionGui.Name = "TutorialDirectionGui"
+directionGui.ResetOnSpawn = false
+directionGui.IgnoreGuiInset = false
+directionGui.DisplayOrder = 50
+directionGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+directionGui.Parent = playerGui
+
+local directionFrame = Instance.new("Frame")
+directionFrame.Name = "ObjectiveDirection"
+directionFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+directionFrame.Size = UDim2.fromOffset(150, 78)
+directionFrame.BackgroundTransparency = 1
+directionFrame.Visible = false
+directionFrame.Parent = directionGui
+
+local directionArrow = Instance.new("TextLabel")
+directionArrow.Name = "Arrow"
+directionArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+directionArrow.Position = UDim2.fromOffset(75, 28)
+directionArrow.Size = UDim2.fromOffset(50, 50)
+directionArrow.BackgroundTransparency = 1
+directionArrow.Font = Enum.Font.GothamBlack
+directionArrow.Text = ">"
+directionArrow.TextColor3 = COLORS.gold
+directionArrow.TextSize = 43
+directionArrow.TextStrokeColor3 = COLORS.ink
+directionArrow.TextStrokeTransparency = 0.08
+directionArrow.Parent = directionFrame
+
+local directionDistance = Instance.new("TextLabel")
+directionDistance.Name = "Distance"
+directionDistance.Position = UDim2.fromOffset(0, 56)
+directionDistance.Size = UDim2.fromOffset(150, 18)
+directionDistance.BackgroundColor3 = COLORS.ink
+directionDistance.BackgroundTransparency = 0.18
+directionDistance.BorderSizePixel = 0
+directionDistance.Font = Enum.Font.GothamBold
+directionDistance.Text = "OBJECTIVE"
+directionDistance.TextColor3 = COLORS.ivory
+directionDistance.TextSize = 9
+directionDistance.TextStrokeColor3 = COLORS.ink
+directionDistance.TextStrokeTransparency = 0.25
+directionDistance.Parent = directionFrame
+
+local directionScale = Instance.new("UIScale")
+directionScale.Name = "Pulse"
+directionScale.Parent = directionFrame
+
 local beacon = Instance.new("Part")
 beacon.Name = "LessonBeacon"
 beacon.Anchored = true
@@ -63,6 +115,23 @@ beam.LightEmission = 0.8
 beam.Enabled = false
 beam.Parent = beacon
 
+local pathBeam = Instance.new("Beam")
+pathBeam.Name = "ObjectivePath"
+pathBeam.Attachment1 = lowerAttachment
+pathBeam.Color = ColorSequence.new(COLORS.gold, COLORS.jade)
+pathBeam.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.88),
+	NumberSequenceKeypoint.new(0.5, 0.58),
+	NumberSequenceKeypoint.new(1, 0.32),
+})
+pathBeam.Width0 = 0.025
+pathBeam.Width1 = 0.07
+pathBeam.FaceCamera = true
+pathBeam.LightEmission = 0.55
+pathBeam.Segments = 18
+pathBeam.Enabled = false
+pathBeam.Parent = beacon
+
 local motes = Instance.new("ParticleEmitter")
 motes.Name = "GuideMotes"
 motes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -96,16 +165,16 @@ local billboard = Instance.new("BillboardGui")
 billboard.Name = "LessonMarker"
 billboard.AlwaysOnTop = true
 billboard.MaxDistance = 500
-billboard.Size = UDim2.fromOffset(230, 56)
-billboard.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
+billboard.Size = UDim2.fromOffset(230, 90)
+billboard.StudsOffsetWorldSpace = Vector3.new(0, 7.2, 0)
 billboard.Enabled = false
 billboard.Parent = beacon
 
 local markerFrame = Instance.new("Frame")
 markerFrame.Name = "Frame"
-markerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-markerFrame.Position = UDim2.fromScale(0.5, 0.5)
-markerFrame.Size = UDim2.new(1, -10, 1, -6)
+markerFrame.AnchorPoint = Vector2.new(0.5, 0)
+markerFrame.Position = UDim2.new(0.5, 0, 0, 0)
+markerFrame.Size = UDim2.new(1, -10, 0, 54)
 markerFrame.BackgroundColor3 = COLORS.ink
 markerFrame.BackgroundTransparency = 0.12
 markerFrame.BorderSizePixel = 0
@@ -152,6 +221,20 @@ markerDistance.TextSize = 8
 markerDistance.TextXAlignment = Enum.TextXAlignment.Left
 markerDistance.Parent = markerFrame
 
+local markerArrow = Instance.new("TextLabel")
+markerArrow.Name = "Arrow"
+markerArrow.AnchorPoint = Vector2.new(0.5, 0)
+markerArrow.Position = UDim2.new(0.5, 0, 0, 48)
+markerArrow.Size = UDim2.fromOffset(44, 38)
+markerArrow.BackgroundTransparency = 1
+markerArrow.Font = Enum.Font.GothamBlack
+markerArrow.Text = "V"
+markerArrow.TextColor3 = COLORS.gold
+markerArrow.TextSize = 34
+markerArrow.TextStrokeColor3 = COLORS.ink
+markerArrow.TextStrokeTransparency = 0.08
+markerArrow.Parent = billboard
+
 local targetHighlight = Instance.new("Highlight")
 targetHighlight.Name = "LessonHighlight"
 targetHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -164,6 +247,7 @@ targetHighlight.Parent = guidance
 
 local latestTutorial = nil
 local currentTarget = nil
+local currentPathAttachment = nil
 local refreshElapsed = 0
 local pulseTweens = {}
 
@@ -210,7 +294,7 @@ local function refreshInventoryPulse()
 	local inventoryGui = playerGui:FindFirstChild("InventoryGui")
 	local combatHud = playerGui:FindFirstChild("CombatHudGui")
 	local isRelicLesson = latestTutorial.id == "equip_relic"
-	local preferredItemId = isRelicLesson and "storm_charm" or "void_needle"
+	local preferredItemId = isRelicLesson and "riftwing_crest" or "void_needle"
 	addPulse(inventoryGui and inventoryGui:FindFirstChild("EquipButton", true))
 	addPulse(combatHud and combatHud:FindFirstChild(isRelicLesson and "RelicSlot" or "WeaponSlot", true))
 	if inventoryGui then
@@ -220,6 +304,121 @@ local function refreshInventoryPulse()
 			end
 		end
 	end
+end
+
+local function isGuiTargetVisible(object)
+	if not object or not object:IsA("GuiObject") then return false end
+	local current = object
+	while current and current ~= playerGui do
+		if current:IsA("GuiObject") and not current.Visible then
+			return false
+		elseif current:IsA("LayerCollector") and not current.Enabled then
+			return false
+		end
+		current = current.Parent
+	end
+	return object.AbsoluteSize.X > 0 and object.AbsoluteSize.Y > 0
+end
+
+local function findInventoryGuiTarget()
+	local inventoryGui = playerGui:FindFirstChild("InventoryGui")
+	local preferredItemId = latestTutorial and latestTutorial.id == "equip_relic"
+		and "riftwing_crest" or "void_needle"
+	if inventoryGui and inventoryGui.Enabled then
+		for _, descendant in ipairs(inventoryGui:GetDescendants()) do
+			if descendant:IsA("GuiObject")
+				and descendant:GetAttribute("ItemId") == preferredItemId
+				and isGuiTargetVisible(descendant) then
+				return descendant
+			end
+		end
+	end
+
+	local combatHud = playerGui:FindFirstChild("CombatHudGui")
+	local openButton = combatHud and (combatHud:FindFirstChild("OpenInventoryButton", true)
+		or combatHud:FindFirstChild("ItemsButton", true))
+	return isGuiTargetVisible(openButton) and openButton or nil
+end
+
+local function ensurePathAttachment()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		currentPathAttachment = nil
+		pathBeam.Attachment0 = nil
+		return nil
+	end
+	if not currentPathAttachment or currentPathAttachment.Parent ~= root then
+		currentPathAttachment = root:FindFirstChild("_TutorialPathOrigin")
+		if not currentPathAttachment then
+			currentPathAttachment = Instance.new("Attachment")
+			currentPathAttachment.Name = "_TutorialPathOrigin"
+			currentPathAttachment.Position = Vector3.new(0, 1.2, 0)
+			currentPathAttachment.Parent = root
+		end
+		pathBeam.Attachment0 = currentPathAttachment
+	end
+	return currentPathAttachment
+end
+
+local function showGuiDirection(target)
+	if not target then
+		directionFrame.Visible = false
+		return
+	end
+	local center = target.AbsolutePosition + target.AbsoluteSize * 0.5
+	local camera = Workspace.CurrentCamera
+	local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	directionFrame.Position = UDim2.fromOffset(
+		math.clamp(center.X, 86, viewport.X - 86),
+		math.clamp(center.Y - 68, 74, viewport.Y - 86)
+	)
+	directionArrow.Rotation = 90
+	directionDistance.Text = latestTutorial and latestTutorial.targetLabel or "OPEN ITEMS"
+	directionFrame.Visible = true
+end
+
+local function updateWorldDirection(position, distance)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		directionFrame.Visible = false
+		return
+	end
+
+	local viewport = camera.ViewportSize
+	local projected, onScreen = camera:WorldToViewportPoint(position)
+	local safeOnScreen = onScreen and projected.Z > 0
+		and projected.X > 86 and projected.X < viewport.X - 86
+		and projected.Y > 80 and projected.Y < viewport.Y - 96
+	if safeOnScreen then
+		-- The world-space marker and downward arrow take over once the target is visible.
+		directionFrame.Visible = false
+		return
+	end
+
+	local center = viewport * 0.5
+	local point = Vector2.new(projected.X, projected.Y)
+	if projected.Z < 0 then
+		point = center - (point - center)
+	end
+	local direction = point - center
+	if direction.Magnitude < 0.001 then
+		direction = Vector2.new(0, -1)
+	else
+		direction = direction.Unit
+	end
+
+	-- Keep the cue on a central compass ring so it never covers the status or objective panels.
+	local radiusX = math.clamp(viewport.X * 0.24, 120, 320)
+	local radiusY = math.clamp(viewport.Y * 0.23, 90, 175)
+	local ellipseScale = 1 / math.sqrt(
+		(direction.X * direction.X) / (radiusX * radiusX)
+			+ (direction.Y * direction.Y) / (radiusY * radiusY)
+	)
+	local compassPosition = center + direction * ellipseScale
+	directionFrame.Position = UDim2.fromOffset(compassPosition.X, compassPosition.Y)
+	directionArrow.Rotation = math.deg(math.atan2(direction.Y, direction.X))
+	directionDistance.Text = string.format("%s  |  %d", latestTutorial and latestTutorial.targetLabel or "OBJECTIVE", math.floor(distance + 0.5))
+	directionFrame.Visible = true
 end
 
 local function findCampTarget(campId)
@@ -333,15 +532,22 @@ RunService.Heartbeat:Connect(function(deltaTime)
 	local position = visible and targetPosition(currentTarget) or nil
 	if not position then
 		beam.Enabled = false
+		pathBeam.Enabled = false
 		billboard.Enabled = false
 		motes.Rate = 0
 		guideLight.Brightness = 0
 		targetHighlight.Enabled = false
+		if gameplayActive() and latestTutorial and latestTutorial.active and latestTutorial.targetId == "Inventory" then
+			showGuiDirection(findInventoryGuiTarget())
+		else
+			directionFrame.Visible = false
+		end
 		return
 	end
 
 	beacon.Position = position
 	beam.Enabled = true
+	pathBeam.Enabled = ensurePathAttachment() ~= nil
 	billboard.Enabled = true
 	motes.Rate = 7
 	guideLight.Brightness = 0.7
@@ -350,10 +556,13 @@ RunService.Heartbeat:Connect(function(deltaTime)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local distance = root and (root.Position - position).Magnitude or 0
 	markerDistance.Text = string.format("DESTINATION  |  %d STUDS", math.floor(distance + 0.5))
+	updateWorldDirection(position, distance)
 
 	local pulse = (math.sin(os.clock() * 2.2) + 1) * 0.5
 	beam.Width0 = 0.08 + pulse * 0.05
 	targetHighlight.OutlineTransparency = 0.14 + pulse * 0.2
+	markerArrow.Position = UDim2.new(0.5, 0, 0, 48 + pulse * 4)
+	directionScale.Scale = 0.96 + pulse * 0.08
 end)
 
 task.delay(0.75, function()

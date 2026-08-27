@@ -20,6 +20,8 @@ local activeTweens = {}
 local isOpen = false
 local compactLayout = false
 local OpenInventory = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenInventory")
+local OpenShop = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenShop")
+local OpenSettings = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenSettings")
 
 local INK = Color3.fromRGB(10, 12, 12)
 local BONE = Color3.fromRGB(224, 211, 179)
@@ -49,16 +51,6 @@ local panelOpenPosition = panel.Position
 local contentOpenPosition = contentPanel.Position
 local panelEntranceOffset = UDim2.fromOffset(-28, 0)
 local contentEntranceOffset = UDim2.fromOffset(28, 0)
-
-local panelText = {
-	Shop = "Relics, offerings, and fortune await at the altar.",
-	Settings = "Tune the rites that shape sound, sight, and control.",
-}
-
-local contentTitles = {
-	Shop = "FORGE ALTAR",
-	Settings = "RITUAL SETTINGS",
-}
 
 local function cancelTween(instance)
 	local tween = activeTweens[instance]
@@ -382,27 +374,6 @@ local function setMenuOpen(open)
 	end
 end
 
-local function openContent(name)
-	if not isOpen then return end
-
-	contentPanel.Visible = true
-	contentHeader.Text = contentTitles[name] or string.upper(name)
-	contentBody.Text = panelText[name] or "The way ahead has not yet revealed itself."
-	contentPanel.Position = contentOpenPosition + contentEntranceOffset
-	contentPanel.BackgroundTransparency = 0.68
-	contentStroke.Transparency = 1
-	contentHeader.TextTransparency = 1
-	contentBody.TextTransparency = 1
-
-	tween(contentPanel, {
-		Position = contentOpenPosition,
-		BackgroundTransparency = 0.1,
-	})
-	tween(contentStroke, { Transparency = 0.22 })
-	tween(contentHeader, { TextTransparency = 0 })
-	tween(contentBody, { TextTransparency = 0 })
-end
-
 local atmosphere = overlay:FindFirstChild("Atmosphere")
 if atmosphere then
 	local function driftBand(name, offset, duration)
@@ -480,12 +451,18 @@ for _, child in ipairs(buttonList:GetChildren()) do
 end
 
 buttonList.ResumeButton.MouseButton1Click:Connect(function() setMenuOpen(false) end)
-buttonList.ShopButton.MouseButton1Click:Connect(function() openContent("Shop") end)
+buttonList.ShopButton.MouseButton1Click:Connect(function()
+	setMenuOpen(false)
+	OpenShop:Fire("InGameMenu")
+end)
 buttonList.InventoryButton.MouseButton1Click:Connect(function()
 	setMenuOpen(false)
 	OpenInventory:Fire()
 end)
-buttonList.SettingsButton.MouseButton1Click:Connect(function() openContent("Settings") end)
+buttonList.SettingsButton.MouseButton1Click:Connect(function()
+	setMenuOpen(false)
+	OpenSettings:Fire("InGameMenu")
+end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed then return end
