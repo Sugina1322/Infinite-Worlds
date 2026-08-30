@@ -8,7 +8,10 @@ local player = Players.LocalPlayer
 local gui = script.Parent
 local ShopConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("ShopConfig"))
 local InventoryAction = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("InventoryAction")
-local OpenShop = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenShop")
+local clientSignals = ReplicatedStorage:WaitForChild("ClientSignals")
+local OpenShop = clientSignals:WaitForChild("OpenShop")
+local OpenInventory = clientSignals:WaitForChild("OpenInventory")
+local PlaySFX = clientSignals:WaitForChild("PlaySFX")
 
 gui.IgnoreGuiInset = true
 gui.ResetOnSpawn = false
@@ -38,6 +41,7 @@ local activeTweens = {}
 local offerButtons = {}
 local selectedOfferId = ShopConfig.Offers[1] and ShopConfig.Offers[1].id or nil
 local selectedOffer = selectedOfferId and ShopConfig.GetById(selectedOfferId) or nil
+local TUTORIAL_OFFER_ID = "fortune_incense"
 local purchasing = false
 local closeSerial = 0
 local compactLayout = false
@@ -711,6 +715,8 @@ purchaseButton.MouseButton1Click:Connect(function()
 	feedbackLabel.Text = ""
 	updatePurchaseState()
 	local offerId = selectedOffer.id
+	local tutorialPurchase = player:GetAttribute("World1TutorialId") == "shop"
+		and offerId == TUTORIAL_OFFER_ID
 	local success, response = pcall(function()
 		return InventoryAction:InvokeServer("shop_purchase", offerId)
 	end)
@@ -719,12 +725,22 @@ purchaseButton.MouseButton1Click:Connect(function()
 	if success and type(response) == "table" then
 		feedbackLabel.Text = response.message or (response.ok and "Offering accepted." or "Offering refused.")
 		feedbackLabel.TextColor3 = response.ok and COLORS.jade or COLORS.danger
+		PlaySFX:Fire(response.ok and "ShopPurchase" or "UIError")
 	else
 		feedbackLabel.Text = "The altar did not answer. Try again."
 		feedbackLabel.TextColor3 = COLORS.danger
+		PlaySFX:Fire("UIError")
 	end
 	updateHeader()
 	updatePurchaseState()
+	if tutorialPurchase and success and type(response) == "table" and response.ok then
+		task.delay(1.15, function()
+			if root.Visible then
+				setOpen(false)
+				OpenInventory:Fire("riftwing_crest", "Relic", "Tutorial")
+			end
+		end)
+	end
 end)
 
 closeButton.MouseEnter:Connect(function()
@@ -742,6 +758,9 @@ closeButton.MouseButton1Click:Connect(function()
 end)
 
 OpenShop.Event:Connect(function()
+	if player:GetAttribute("World1TutorialId") == "shop" and ShopConfig.GetById(TUTORIAL_OFFER_ID) then
+		selectedOfferId = TUTORIAL_OFFER_ID
+	end
 	setOpen(true)
 end)
 

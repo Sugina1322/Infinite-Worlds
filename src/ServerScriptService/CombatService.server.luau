@@ -50,6 +50,11 @@ if not ClientSignals:FindFirstChild("OpenSettings") then
 	openSettings.Name = "OpenSettings"
 	openSettings.Parent = ClientSignals
 end
+if not ClientSignals:FindFirstChild("PlaySFX") then
+	local playSFX = Instance.new("BindableEvent")
+	playSFX.Name = "PlaySFX"
+	playSFX.Parent = ClientSignals
+end
 
 local NPCs = Workspace:WaitForChild("NPCs")
 local EnemySpawns = Workspace:WaitForChild("EnemySpawns")
@@ -66,6 +71,7 @@ local playerUpgradeLevels = {}
 local playerFusionRanks = {}
 local playerWorldProgress = {}
 local playerTutorialLoans = {}
+local playerTutorialDiscoveries = {}
 local playerStudioTestGrants = {}
 local playerSettings = {}
 local playerDataLoaded = {}
@@ -77,26 +83,46 @@ local INVENTORY_ACTION_COOLDOWN = 0.12
 local SETTINGS_ACTION_COOLDOWN = 0.08
 local AUTOSAVE_INTERVAL = 60
 local BOSS_RECHALLENGE_COOLDOWN = 12
+local ENEMY_GROUND_CLEARANCE = 0.08
 local bossActive = false
 local bossCooldownUntil = 0
 local CAMP_ORDER = EnemyDatabase.CampOrder or { "Mossbound", "Riftfang", "Stonebark" }
-local TUTORIAL_VERSION = 3
+local TUTORIAL_VERSION = 4
 local TUTORIAL_STAGE = {
 	Chronicle = 1,
 	Forge = 2,
-	EquipWeapon = 3,
-	FirstStrike = 4,
-	FirstCamp = 5,
-	EquipRelic = 6,
-	RemainingCamps = 7,
-	ChallengeBoss = 8,
-	DefeatBoss = 9,
-	EnterPortal = 10,
-	Complete = 11,
+	TemperWeapon = 3,
+	EquipWeapon = 4,
+	FirstStrike = 5,
+	FirstCamp = 6,
+	VisitShop = 7,
+	EquipRelic = 8,
+	RemainingCamps = 9,
+	ChallengeBoss = 10,
+	DefeatBoss = 11,
+	EnterPortal = 12,
+	Complete = 13,
 }
-local TUTORIAL_TOTAL_STEPS = 10
+local TUTORIAL_TOTAL_STEPS = 12
 local TUTORIAL_WEAPON_ID = "void_needle"
 local TUTORIAL_RELIC_ID = "riftwing_crest"
+local TUTORIAL_SHOP_OFFER_ID = "fortune_incense"
+local TUTORIAL_SHOP_ESSENCE = 50
+local DISCOVERY_TUTORIAL_IDS = {
+	common_weapon = true,
+	first_weapon = true,
+	first_relic = true,
+	first_material = true,
+	first_duplicate = true,
+	first_rare = true,
+}
+local HIGH_RARITY = {
+	Rare = true,
+	Epic = true,
+	Legendary = true,
+	Mythic = true,
+	Secret = true,
+}
 local LUCK_PER_NPC_DEFEAT = 1
 -- Testing only: every Studio player receives one temporary copy of every catalog item.
 -- Set this to false when the full-catalog equipment pass is finished.
@@ -105,104 +131,172 @@ local STUDIO_TEST_ITEM_COUNT = 1
 local TUTORIAL_DISPLAY_STAGE = {
 	[TUTORIAL_STAGE.Chronicle] = 1,
 	[TUTORIAL_STAGE.Forge] = 2,
-	[TUTORIAL_STAGE.EquipWeapon] = 3,
-	[TUTORIAL_STAGE.FirstStrike] = 4,
-	[TUTORIAL_STAGE.FirstCamp] = 5,
-	[TUTORIAL_STAGE.EquipRelic] = 6,
-	[TUTORIAL_STAGE.RemainingCamps] = 7,
-	[TUTORIAL_STAGE.ChallengeBoss] = 8,
-	[TUTORIAL_STAGE.DefeatBoss] = 9,
-	[TUTORIAL_STAGE.EnterPortal] = 10,
-	[TUTORIAL_STAGE.Complete] = 10,
+	[TUTORIAL_STAGE.TemperWeapon] = 3,
+	[TUTORIAL_STAGE.EquipWeapon] = 4,
+	[TUTORIAL_STAGE.FirstStrike] = 5,
+	[TUTORIAL_STAGE.FirstCamp] = 6,
+	[TUTORIAL_STAGE.VisitShop] = 7,
+	[TUTORIAL_STAGE.EquipRelic] = 8,
+	[TUTORIAL_STAGE.RemainingCamps] = 9,
+	[TUTORIAL_STAGE.ChallengeBoss] = 10,
+	[TUTORIAL_STAGE.DefeatBoss] = 11,
+	[TUTORIAL_STAGE.EnterPortal] = 12,
+	[TUTORIAL_STAGE.Complete] = 12,
 }
 local TUTORIAL_LESSONS = {
 	[TUTORIAL_STAGE.Chronicle] = {
 		id = "chronicle",
-		title = "FIND YOUR BEARING",
-		objective = "Use WASD to reach and study the World Chronicle",
-		instruction = "Move with WASD, aim the camera with your mouse, then hold E at the marked tablet.",
+		title = "A NAME IN THE VEIL",
+		objective = "Reach the Chronicle and recover your first memory",
+		instruction = "Follow the gold guide, move with WASD, then hold E at the marked tablet.",
 		action = "MOVE: WASD  |  INTERACT: HOLD E",
 		targetId = "Chronicle",
 		targetLabel = "WORLD CHRONICLE",
+		speaker = "THE CHRONICLE",
+		story = {
+			"Another name has fallen through the veil... yours. Touch the Chronicle, and the Grove may remember why it called you.",
+		},
 	},
 	[TUTORIAL_STAGE.Forge] = {
 		id = "forge",
-		title = "TRIAL ARMAMENTS",
-		objective = "Follow the arrow and claim trial gear from the World Forge",
-		instruction = "Hold E at the forge. The trial weapon and relic are temporary; your earned loot is permanent.",
+		title = "THE LAST ARMAMENTS",
+		objective = "Wake the forge and claim the last traveler's armaments",
+		instruction = "Hold E at the forge. It refines equipment with fragments and duplicate copies; your trial gear is temporary.",
 		action = "FOLLOW ARROW  |  INTERACT: HOLD E",
 		targetId = "Forge",
 		targetLabel = "WORLD FORGE",
+		speaker = "THE CHRONICLE",
+		story = {
+			"Three living sigils once held this Grove together. Their guardian broke with them. The last traveler's weapons still sleep in the forge.",
+		},
+	},
+	[TUTORIAL_STAGE.TemperWeapon] = {
+		id = "temper_weapon",
+		title = "WAKE THE VOID NEEDLE",
+		objective = "Read the Needle's memory, then temper it once for free",
+		instruction = "POWER adds damage. RARITY shows RNG odds. U+ is temper level, F is fusion rank, and AURA controls effect strength.",
+		action = "SELECT VOID NEEDLE  |  CHOOSE TEMPER FREE",
+		targetId = "Inventory",
+		targetLabel = "STUDY STATS & TEMPER",
+		speaker = "FORGE SPIRIT",
+		story = {
+			"The Void Needle pierced the first wound between worlds. Read what power remains in its inscription, then wake it with flame.",
+		},
 	},
 	[TUTORIAL_STAGE.EquipWeapon] = {
 		id = "equip_weapon",
-		title = "BIND A WEAPON",
-		objective = "Open Items, select Void Needle, then choose Equip",
+		title = "ACCEPT THE BURDEN",
+		objective = "Bind the awakened Void Needle to your weapon slot",
 		instruction = "Weapons occupy the first loadout slot and determine attack power, motion, and VFX.",
 		action = "OPEN ITEMS: I  |  SELECT VOID NEEDLE  |  EQUIP",
 		targetId = "Inventory",
 		targetLabel = "EQUIP WEAPON",
+		speaker = "FORGE SPIRIT",
+		story = {
+			"Steel is only a relic until someone chooses to carry its burden. Bind the Needle, and let it learn your hand.",
+		},
 	},
 	[TUTORIAL_STAGE.FirstStrike] = {
 		id = "first_strike",
-		title = "FIRST BLOOD",
-		objective = "Follow the arrow and strike the Mossbound Worldling",
+		title = "THE MOSSBOUND TEST",
+		objective = "Confront the Mossbound and make it answer your challenge",
 		instruction = "Face the Worldling and attack with left-click or F. It only fights back after you hit it.",
 		action = "ATTACK: LEFT-CLICK / F",
 		targetId = "Mossbound",
 		targetLabel = "MOSSBOUND WORLDLING",
+		speaker = "THE CHRONICLE",
+		story = {
+			"The Mossbound is not hunting you. Strike first, and it will answer. Learn its reach before courage becomes panic.",
+		},
 	},
 	[TUTORIAL_STAGE.FirstCamp] = {
 		id = "rng_drop",
-		title = "LUCK AND RNG",
-		objective = "Defeat Mossbound and claim its random item drop",
+		title = "A SPOIL OF CHANCE",
+		objective = "Break the Mossbound shell and reveal the memory within",
 		instruction = "Worldling drops are random. Every NPC defeat permanently adds +1 Luck for future drops.",
 		action = "DEFEAT WORLDLING  |  CLAIM DROP",
 		targetId = "Mossbound",
 		targetLabel = "MOSSBOUND WORLDLING",
+		speaker = "MOSSBOUND ECHO",
+		story = {
+			"Every Worldling carries one of countless possible histories. Break its shell; chance will decide which memory survives.",
+		},
+	},
+	[TUTORIAL_STAGE.VisitShop] = {
+		id = "shop",
+		title = "BARGAIN WITH FORTUNE",
+		objective = "Bring the Mossbound's Essence to Wayfarer Sen",
+		instruction = "ESSENCE buys healing and blessings. LUCK improves rare RNG odds. A lesson purse has raised your Essence to 50.",
+		action = "FOLLOW ARROW  |  HOLD E  |  BUY FORTUNE INCENSE",
+		targetId = "Shop",
+		targetLabel = "WAYFARER'S SHOP",
+		speaker = "WAYFARER SEN",
+		story = {
+			"Essence is memory made spendable. Burn the incense, traveler. Fortune cannot be commanded, but it can be invited.",
+		},
 	},
 	[TUTORIAL_STAGE.EquipRelic] = {
 		id = "equip_relic",
-		title = "RELICS",
-		objective = "Open Items and equip the loaned Riftwing Crest",
+		title = "MEMORY OF FLIGHT",
+		objective = "Let the Riftwing Crest remember the sky through you",
 		instruction = "Relics use a separate slot. Their power stacks with your weapon and each relic has its own aura.",
 		action = "OPEN ITEMS: I  |  SELECT RIFTWING CREST  |  EQUIP",
 		targetId = "Inventory",
 		targetLabel = "EQUIP RELIC",
+		speaker = "RIFTWING CREST",
+		story = {
+			"I remember the sky between worlds. Wear me, and for a little while, I will remember you too.",
+		},
 	},
 	[TUTORIAL_STAGE.RemainingCamps] = {
 		id = "remaining_camps",
-		title = "GRIND THE WORLD",
-		objective = "Follow the arrow and clear the remaining Worldling camps",
+		title = "THREE BROKEN SIGILS",
+		objective = "Reclaim the Riftfang and Stonebark sigils",
 		instruction = "Each camp has different reach and loot odds. Defeated NPCs respawn so you can keep grinding Luck and items.",
 		action = "CLEAR ALL THREE CAMP SIGILS",
+		speaker = "THE CHRONICLE",
+		story = {
+			"Mossbound remembers patience. Riftfang remembers speed. Stonebark remembers endurance. Return all three memories to the Warden.",
+		},
 	},
 	[TUTORIAL_STAGE.ChallengeBoss] = {
 		id = "challenge_boss",
-		title = "WORLD GUARDIAN",
-		objective = "Follow the arrow and challenge the Grove Warden",
+		title = "A GUARDIAN'S OATH",
+		objective = "Carry the restored sigils to the Warden's Altar",
 		instruction = "Hold E at the altar after all three camp sigils are bound.",
 		action = "INTERACT WITH ALTAR: HOLD E",
 		targetId = "BossAltar",
 		targetLabel = "WARDEN'S ALTAR",
+		speaker = "THE CHRONICLE",
+		story = {
+			"The Grove Warden was once its shield. The fracture twisted duty into rage. Call it home, and end the oath it can no longer keep.",
+		},
 	},
 	[TUTORIAL_STAGE.DefeatBoss] = {
 		id = "defeat_boss",
-		title = "BOSS-BOUND LOOT",
-		objective = "Defeat the Grove Warden",
+		title = "THE WARDEN REMEMBERS",
+		objective = "Free the Grove Warden from its broken oath",
 		instruction = "Watch its warning, step outside its reach, then counterattack. The boss reward is guaranteed.",
 		action = "DODGE WARNING  |  COUNTERATTACK",
 		targetId = "Boss",
 		targetLabel = "GROVE WARDEN",
+		speaker = "GROVE WARDEN",
+		story = {
+			"Three sigils... carried by mortal hands? Then prove the Grove chose better than I did.",
+		},
 	},
 	[TUTORIAL_STAGE.EnterPortal] = {
 		id = "enter_portal",
-		title = "THE NEXT WORLD",
-		objective = "Follow the arrow and enter the Second Threshold",
+		title = "BEYOND THE VEIL",
+		objective = "Cross the Second Threshold and leave the restored Grove",
 		instruction = "Crossing returns the temporary trial gear. Every item and Luck point you earned remains yours.",
 		action = "ENTER WORLD 2: HOLD E",
 		targetId = "Portal",
 		targetLabel = "SECOND THRESHOLD",
+		speaker = "THE CHRONICLE",
+		story = {
+			"The Warden is free, and so is the road. Borrowed arms remain with this world. What chance revealed to you is yours to carry onward.",
+		},
 	},
 }
 local EQUIPPABLE_TYPES = { Weapon = true, Relic = true }
@@ -300,6 +394,27 @@ local function syncSettingsAttributes(player)
 	end
 end
 
+local function resolveEnemyGroundY(position)
+	local raycastParameters = RaycastParams.new()
+	raycastParameters.FilterType = Enum.RaycastFilterType.Exclude
+	local exclusions = { NPCs, EnemySpawns }
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player.Character then
+			table.insert(exclusions, player.Character)
+		end
+	end
+	raycastParameters.FilterDescendantsInstances = exclusions
+	raycastParameters.IgnoreWater = true
+
+	local rayOriginY = math.max(position.Y + 64, 64)
+	local result = Workspace:Raycast(
+		Vector3.new(position.X, rayOriginY, position.Z),
+		Vector3.new(0, -192, 0),
+		raycastParameters
+	)
+	return result and result.Position.Y or position.Y
+end
+
 local function createWorldlingModel(spawnCFrame, enemyId, campId)
 	local config = EnemyDatabase.Get(enemyId) or EnemyDatabase.Enemies.Worldling
 	local visual = config.visual or EnemyDatabase.Enemies.Worldling.visual
@@ -308,7 +423,14 @@ local function createWorldlingModel(spawnCFrame, enemyId, campId)
 	local model = Instance.new("Model")
 	model.Name = config.name or "Worldling"
 
-	local baseCFrame = CFrame.new(spawnCFrame.Position + Vector3.new(0, 2.05 * visualScale, 0))
+	local spawnLook = Vector3.new(spawnCFrame.LookVector.X, 0, spawnCFrame.LookVector.Z)
+	if spawnLook.Magnitude < 0.01 then
+		spawnLook = Vector3.new(0, 0, -1)
+	else
+		spawnLook = spawnLook.Unit
+	end
+	local basePosition = spawnCFrame.Position + Vector3.new(0, 2.05 * visualScale, 0)
+	local baseCFrame = CFrame.lookAt(basePosition, basePosition + spawnLook)
 
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
@@ -562,6 +684,12 @@ local function createWorldlingModel(spawnCFrame, enemyId, campId)
 
 	model.PrimaryPart = root
 	model:ScaleTo(visualScale)
+	local groundY = resolveEnemyGroundY(spawnCFrame.Position)
+	local boundsCFrame, boundsSize = model:GetBoundingBox()
+	local modelBottomY = boundsCFrame.Position.Y - boundsSize.Y * 0.5
+	local groundedPosition = model:GetPivot().Position
+		+ Vector3.new(0, groundY + ENEMY_GROUND_CLEARANCE - modelBottomY, 0)
+	model:PivotTo(CFrame.lookAt(groundedPosition, groundedPosition + spawnLook))
 	model:SetAttribute("EnemyId", enemyId or config.id)
 	model:SetAttribute("CampId", campId or config.campId or "")
 	model:SetAttribute("IsBoss", config.isBoss == true)
@@ -570,7 +698,8 @@ local function createWorldlingModel(spawnCFrame, enemyId, campId)
 	model:SetAttribute("CurrentHealth", humanoid.Health)
 	model:SetAttribute("Alive", true)
 	model:SetAttribute("AggroUserId", 0)
-	model:SetAttribute("HomePosition", spawnCFrame.Position)
+	model:SetAttribute("HomePosition", groundedPosition)
+	model:SetAttribute("GroundY", groundY)
 	model:SetAttribute("IsReturningHome", false)
 	model:SetAttribute("VisualVersion", 4)
 	return model
@@ -789,6 +918,7 @@ end
 local function buildInventorySnapshot(player)
 	local counts = playerInventory[player] or {}
 	local equipment = getEquipment(player)
+	local tutorialProgress = playerWorldProgress[player]
 	local loanState = playerTutorialLoans[player]
 	local loanCounts = loanState and loanState.counts or {}
 	local studioTestCounts = playerStudioTestGrants[player] or {}
@@ -809,6 +939,10 @@ local function buildInventorySnapshot(player)
 		local equippable = EQUIPPABLE_TYPES[item.type] == true
 		local upgradeCost = equippable and ProgressionConfig.GetUpgradeCost(item, upgradeLevel) or nil
 		local fusionCost = equippable and ProgressionConfig.GetFusionCost(item, fusionRank) or nil
+		local tutorialFreeTemper = tutorialProgress ~= nil
+			and tutorialProgress.tutorialStage == TUTORIAL_STAGE.TemperWeapon
+			and item.id == TUTORIAL_WEAPON_ID
+			and upgradeCost ~= nil
 		if count > 0 then
 			uniqueItems += 1
 			totalItems += count
@@ -839,8 +973,10 @@ local function buildInventorySnapshot(player)
 			maxFusionRank = ProgressionConfig.MAX_FUSION_RANK,
 			upgradeCost = upgradeCost,
 			fusionCost = fusionCost,
+			tutorialFreeTemper = tutorialFreeTemper,
 			auraPower = ProgressionConfig.GetAuraPower(upgradeLevel, fusionRank),
-			canUpgrade = persistentCount > 0 and upgradeCost ~= nil and fragments >= upgradeCost,
+			canUpgrade = tutorialFreeTemper
+				or (persistentCount > 0 and upgradeCost ~= nil and fragments >= upgradeCost),
 			canFuse = persistentCount >= ProgressionConfig.FUSION_COPY_REQUIREMENT and fusionCost ~= nil and fragments >= fusionCost,
 			canSalvage = persistentCount > 1,
 			count = count,
@@ -982,6 +1118,11 @@ local function clearTutorialLoadout(player)
 	for itemId, loanCount in pairs(loanState.counts or {}) do
 		local remaining = math.max(0, (counts[itemId] or 0) - math.max(0, loanCount))
 		counts[itemId] = remaining > 0 and remaining or nil
+		local persistentRemaining = math.max(0, remaining - getStudioTestGrantCount(player, itemId))
+		if persistentRemaining <= 0 then
+			playerUpgradeLevels[player][itemId] = nil
+			playerFusionRanks[player][itemId] = nil
+		end
 	end
 	playerInventory[player] = counts
 
@@ -1047,7 +1188,27 @@ local function buildTutorialState(progress)
 		action = lesson and lesson.action or "FOLLOW THE OBJECTIVE ARROW",
 		targetId = targetId,
 		targetLabel = targetLabel,
+		speaker = lesson and lesson.speaker or nil,
+		story = lesson and lesson.story or nil,
 	}
+end
+
+local function ensureTutorialShopFunds(player)
+	local progress = getWorldProgress(player)
+	if progress.tutorialStage ~= TUTORIAL_STAGE.VisitShop then
+		return 0
+	end
+
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local energy = leaderstats and leaderstats:FindFirstChild("Energy")
+	if not energy or energy.Value >= TUTORIAL_SHOP_ESSENCE then
+		return 0
+	end
+
+	local granted = TUTORIAL_SHOP_ESSENCE - energy.Value
+	energy.Value = TUTORIAL_SHOP_ESSENCE
+	markDirty(player)
+	return granted
 end
 
 local function buildWorldProgressSnapshot(player)
@@ -1095,6 +1256,7 @@ local function sendWorldProgress(player)
 		player:SetAttribute("World1BossDefeated", snapshot.bossDefeated)
 		player:SetAttribute("World1TutorialStage", getWorldProgress(player).tutorialStage)
 		player:SetAttribute("World1TutorialComplete", snapshot.tutorial.completed)
+		player:SetAttribute("World1TutorialId", snapshot.tutorial.id)
 		WorldProgressUpdated:FireClient(player, snapshot)
 	end
 end
@@ -1111,6 +1273,9 @@ local function advanceTutorial(player, nextStage, title, message)
 	end
 
 	progress.tutorialStage = nextStage
+	if nextStage == TUTORIAL_STAGE.VisitShop then
+		ensureTutorialShopFunds(player)
+	end
 	if nextStage >= TUTORIAL_STAGE.Complete then
 		clearTutorialLoadout(player)
 	end
@@ -1132,12 +1297,66 @@ local function broadcastWorldProgress()
 	end
 end
 
+local function claimDropDiscovery(player, item, previousCount)
+	local discoveries = playerTutorialDiscoveries[player]
+	if not discoveries or not item then
+		return nil
+	end
+
+	local discoveryId
+	local title
+	local line
+	if item.type == "Weapon" and item.rarity == "Common" and not discoveries.common_weapon then
+		discoveryId = "common_weapon"
+		title = "A HUMBLE EDGE"
+		line = item.name .. " is Common: often found, but never useless. Weapons add Power, and spare copies can later feed the forge."
+		discoveries.first_weapon = true
+	elseif item.type == "Weapon" and not discoveries.first_weapon then
+		discoveryId = "first_weapon"
+		title = "A WEAPON REMEMBERED"
+		line = item.name .. " carries " .. item.rarity .. " power. Equip weapons from Items to change your damage, stance, attacks, and VFX."
+	elseif item.type == "Relic" and not discoveries.first_relic then
+		discoveryId = "first_relic"
+		title = "A RELIC AWAKENS"
+		line = item.name .. " belongs in the Relic slot. Relics add Power beside your weapon and surround you with their own remembered aura."
+	elseif item.type == "Material" and not discoveries.first_material then
+		discoveryId = "first_material"
+		title = "A FORGE REMNANT"
+		line = item.name .. " cannot be equipped. Materials and salvaged duplicates become World Fragments used to temper permanent gear."
+	elseif previousCount > 0 and not discoveries.first_duplicate then
+		discoveryId = "first_duplicate"
+		title = "AN ECHO OF THE SAME"
+		line = "A second " .. item.name .. " has answered you. Keep three permanent copies to Fuse, or Salvage extras into World Fragments."
+	elseif HIGH_RARITY[item.rarity] and not discoveries.first_rare then
+		discoveryId = "first_rare"
+		title = "FORTUNE STIRS"
+		line = "A " .. item.rarity .. " memory surfaced: " .. item.name .. ". Higher Luck makes rare histories more likely to survive a drop."
+	end
+
+	if not discoveryId then
+		return nil
+	end
+	discoveries[discoveryId] = true
+	return {
+		id = "discovery_" .. discoveryId,
+		category = "Discovery",
+		speaker = "THE CHRONICLE",
+		title = title,
+		story = { line },
+		itemId = item.id,
+		rarity = item.rarity,
+	}
+end
+
 local function grantItemDrop(player, item, energyReward, dropContext)
 	if not item then return end
 	local leaderstats = player:FindFirstChild("leaderstats")
 	if not leaderstats then return end
 	dropContext = type(dropContext) == "table" and dropContext or {}
 
+	-- Tutorial loans and Studio's full-catalog grant are not real copies.
+	local previousCount = getPersistentItemCount(player, item.id)
+	local discovery = claimDropDiscovery(player, item, previousCount)
 	leaderstats.Energy.Value += math.max(0, energyReward or 0)
 	playerInventory[player] = playerInventory[player] or {}
 	playerInventory[player][item.id] = (playerInventory[player][item.id] or 0) + 1
@@ -1159,6 +1378,7 @@ local function grantItemDrop(player, item, energyReward, dropContext)
 		oneIn = math.max(1, tonumber(dropContext.oneIn) or 1),
 		poolSize = math.max(0, math.floor(tonumber(dropContext.poolSize) or 0)),
 		worldId = "fractured_grove",
+		discovery = discovery,
 	})
 	sendInventorySnapshot(player)
 end
@@ -1222,9 +1442,9 @@ local function awardDefeat(player, enemy)
 		if progress.tutorialStage <= TUTORIAL_STAGE.FirstCamp and progress.camps.Mossbound then
 			advanceTutorial(
 				player,
-				TUTORIAL_STAGE.EquipRelic,
+				TUTORIAL_STAGE.VisitShop,
 				"RANDOM SPOIL CLAIMED",
-				"Now open Items, select the loaned Riftwing Crest, and equip it in the relic slot."
+				"The spoil was random and the defeat granted +1 Luck. Follow the arrow to spend your 50-Essence lesson purse."
 			)
 		elseif progress.tutorialStage == TUTORIAL_STAGE.RemainingCamps and clearedCount >= #CAMP_ORDER then
 			progress.tutorialStage = TUTORIAL_STAGE.ChallengeBoss
@@ -1354,7 +1574,11 @@ local function startEnemyAttackLoop(enemy)
 		local config = EnemyDatabase.Get(enemyId) or EnemyDatabase.Enemies.Worldling
 		local lastHitAt = 0
 		local spawnPart = enemyStates[enemy] and enemyStates[enemy].spawnPart
-		local homePosition = spawnPart and spawnPart.Position or (enemy.PrimaryPart and enemy.PrimaryPart.Position) or Vector3.zero
+		local storedHomePosition = enemy:GetAttribute("HomePosition")
+		local homePosition = typeof(storedHomePosition) == "Vector3" and storedHomePosition
+			or (spawnPart and spawnPart.Position)
+			or (enemy.PrimaryPart and enemy.PrimaryPart.Position)
+			or Vector3.zero
 		local campBuffer = 2.5
 
 		while enemy.Parent and enemy:GetAttribute("Alive") do
@@ -1364,7 +1588,7 @@ local function startEnemyAttackLoop(enemy)
 			local state = enemyStates[enemy]
 			local targetPlayer, distance = getAggroTarget(enemy)
 			local currentPosition = enemyRoot.Position
-			local flatHome = Vector3.new(homePosition.X, currentPosition.Y, homePosition.Z)
+			local flatHome = homePosition
 			local distanceFromHome = (currentPosition - flatHome).Magnitude
 			local isOutsideCamp = distanceFromHome > config.leashRange
 			local mustHardReturn = distanceFromHome > config.leashRange + campBuffer
@@ -1424,6 +1648,7 @@ local function startEnemyAttackLoop(enemy)
 						CombatStateUpdated:FireClient(targetPlayer, {
 							enemyName = enemy.Name,
 							enemyDamage = config.damage,
+							enemyPosition = enemyRoot.Position,
 						})
 					end
 				else
@@ -1609,6 +1834,11 @@ local function purchaseShopOffer(player, offerId)
 	if not offer then
 		return shopResponse(player, false, "That offering is not known to this altar.", offerId)
 	end
+	local tutorialProgress = getWorldProgress(player)
+	local isTutorialPurchase = tutorialProgress.tutorialStage == TUTORIAL_STAGE.VisitShop
+	if isTutorialPurchase and offerId ~= TUTORIAL_SHOP_OFFER_ID then
+		return shopResponse(player, false, "For this lesson, offer the Fortune Incense first.", offerId)
+	end
 
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local energy = leaderstats and leaderstats:FindFirstChild("Energy")
@@ -1667,6 +1897,14 @@ local function purchaseShopOffer(player, offerId)
 
 	markDirty(player)
 	sendInventorySnapshot(player)
+	if isTutorialPurchase then
+		advanceTutorial(
+			player,
+			TUTORIAL_STAGE.EquipRelic,
+			"FORTUNE KINDLED",
+			"Essence pays for offerings; Luck bends future random drops. Now equip the Riftwing Crest in your relic slot."
+		)
+	end
 	return shopResponse(player, true, message, offerId)
 end
 
@@ -1763,17 +2001,35 @@ InventoryAction.OnServerInvoke = function(player, action, itemId)
 		markDirty(player)
 		sendInventorySnapshot(player)
 		local tutorialProgress = getWorldProgress(player)
-		if item.type == "Weapon" and tutorialProgress.tutorialStage == TUTORIAL_STAGE.EquipWeapon then
+		if item.id == TUTORIAL_WEAPON_ID and tutorialProgress.tutorialStage == TUTORIAL_STAGE.EquipWeapon then
+			player:SetAttribute("TutorialCutsceneReadyId", "void_needle_awaken")
+			player:SetAttribute("TutorialCutsceneReadyUntil", Workspace:GetServerTimeNow() + 8)
+			WorldInteraction:FireClient(player, {
+				kind = "TutorialCutscene",
+				id = "void_needle_awaken",
+				itemId = TUTORIAL_WEAPON_ID,
+				title = "VOID NEEDLE",
+				subtitle = "THE FIRST WOUND REMEMBERS",
+			})
 			advanceTutorial(
 				player,
 				TUTORIAL_STAGE.FirstStrike,
 				"BLADE BOUND",
 				"Weapons define your damage, stance, attack motion, and VFX."
 			)
-		elseif item.type == "Relic" and tutorialProgress.tutorialStage == TUTORIAL_STAGE.EquipRelic then
+		elseif item.id == TUTORIAL_RELIC_ID and tutorialProgress.tutorialStage == TUTORIAL_STAGE.EquipRelic then
 			local nextStage = countCampClears(tutorialProgress) >= #CAMP_ORDER
 				and TUTORIAL_STAGE.ChallengeBoss
 				or TUTORIAL_STAGE.RemainingCamps
+			player:SetAttribute("TutorialCutsceneReadyId", "riftwing_crest_awaken")
+			player:SetAttribute("TutorialCutsceneReadyUntil", Workspace:GetServerTimeNow() + 8)
+			WorldInteraction:FireClient(player, {
+				kind = "TutorialCutscene",
+				id = "riftwing_crest_awaken",
+				itemId = TUTORIAL_RELIC_ID,
+				title = "RIFTWING CREST",
+				subtitle = "THE SKY BETWEEN WORLDS ANSWERS",
+			})
 			advanceTutorial(
 				player,
 				nextStage,
@@ -1807,7 +2063,10 @@ InventoryAction.OnServerInvoke = function(player, action, itemId)
 		return inventoryResponse(player, true, item.name .. " salvaged into +" .. tostring(gainedFragments) .. " World Fragments.")
 
 	elseif action == "upgrade" then
-		if persistentCount <= 0 then
+		local tutorialProgress = getWorldProgress(player)
+		local tutorialFreeTemper = tutorialProgress.tutorialStage == TUTORIAL_STAGE.TemperWeapon
+			and item.id == TUTORIAL_WEAPON_ID
+		if persistentCount <= 0 and not tutorialFreeTemper then
 			return inventoryResponse(player, false, "Temporary trial gear cannot be upgraded.")
 		end
 		if not EQUIPPABLE_TYPES[item.type] then
@@ -1818,16 +2077,28 @@ InventoryAction.OnServerInvoke = function(player, action, itemId)
 		if not cost then
 			return inventoryResponse(player, false, item.name .. " is already at maximum level.")
 		end
-		if getWorldFragments(player) < cost then
+		if not tutorialFreeTemper and getWorldFragments(player) < cost then
 			return inventoryResponse(player, false, "You need " .. tostring(cost) .. " World Fragments.")
 		end
 
-		setWorldFragments(player, getWorldFragments(player) - cost)
+		if not tutorialFreeTemper then
+			setWorldFragments(player, getWorldFragments(player) - cost)
+		end
 		setUpgradeLevel(player, item.id, currentLevel + 1)
 		syncEquipmentAttributes(player)
 		markDirty(player)
-		sendInventorySnapshot(player)
 		local effectiveDamage = getEffectiveItemDamage(player, item)
+		if tutorialFreeTemper then
+			advanceTutorial(
+				player,
+				TUTORIAL_STAGE.EquipWeapon,
+				"INSCRIPTION UNDERSTOOD",
+				"Power is your attack bonus, rarity reflects RNG odds, U+ is temper level, F is fusion rank, and Aura controls effect strength."
+			)
+			sendInventorySnapshot(player)
+			return inventoryResponse(player, true, item.name .. " received its free tutorial temper. Equip it now.")
+		end
+		sendInventorySnapshot(player)
 		return inventoryResponse(player, true, item.name .. " reached +" .. tostring(currentLevel + 1) .. " with " .. tostring(effectiveDamage) .. " power.")
 
 	elseif action == "fuse" then
@@ -1930,12 +2201,27 @@ local function sanitizeWorldProgress(rawProgress)
 
 	local savedStage = tonumber(rawProgress.tutorialStage)
 	local savedVersion = math.floor(tonumber(rawProgress.tutorialVersion) or 0)
-	if savedStage and (savedVersion == TUTORIAL_VERSION or savedVersion == 2) then
+	if savedStage and savedVersion == TUTORIAL_VERSION then
 		sanitized.tutorialStage = math.clamp(
 			math.floor(savedStage),
 			TUTORIAL_STAGE.Chronicle,
 			TUTORIAL_STAGE.Complete
 		)
+	elseif savedStage and (savedVersion == 2 or savedVersion == 3) then
+		local previousStageMap = {
+			[1] = TUTORIAL_STAGE.Chronicle,
+			[2] = TUTORIAL_STAGE.Forge,
+			[3] = TUTORIAL_STAGE.TemperWeapon,
+			[4] = TUTORIAL_STAGE.FirstStrike,
+			[5] = TUTORIAL_STAGE.FirstCamp,
+			[6] = TUTORIAL_STAGE.VisitShop,
+			[7] = TUTORIAL_STAGE.RemainingCamps,
+			[8] = TUTORIAL_STAGE.ChallengeBoss,
+			[9] = TUTORIAL_STAGE.DefeatBoss,
+			[10] = TUTORIAL_STAGE.EnterPortal,
+			[11] = TUTORIAL_STAGE.Complete,
+		}
+		sanitized.tutorialStage = previousStageMap[math.floor(savedStage)] or TUTORIAL_STAGE.Chronicle
 	elseif savedStage then
 		local legacyStageMap = {
 			[1] = TUTORIAL_STAGE.Chronicle,
@@ -1963,6 +2249,19 @@ local function sanitizeWorldProgress(rawProgress)
 	return sanitized
 end
 
+local function sanitizeTutorialDiscoveries(rawDiscoveries)
+	local sanitized = {}
+	if type(rawDiscoveries) ~= "table" then
+		return sanitized
+	end
+	for discoveryId in pairs(DISCOVERY_TUTORIAL_IDS) do
+		if rawDiscoveries[discoveryId] == true then
+			sanitized[discoveryId] = true
+		end
+	end
+	return sanitized
+end
+
 local function applyPlayerData(player, data)
 	data = type(data) == "table" and data or PlayerDataStore.Default()
 	local counts = sanitizeInventory(data.inventory)
@@ -1970,6 +2269,7 @@ local function applyPlayerData(player, data)
 	playerUpgradeLevels[player] = sanitizeProgression(data.upgrades, counts, ProgressionConfig.NormalizeUpgradeLevel)
 	playerFusionRanks[player] = sanitizeProgression(data.fusions, counts, ProgressionConfig.NormalizeFusionRank)
 	playerWorldProgress[player] = sanitizeWorldProgress(data.world1)
+	playerTutorialDiscoveries[player] = sanitizeTutorialDiscoveries(data.tutorialDiscoveries)
 	playerEquipment[player] = sanitizeEquipment(data.equipment, counts)
 	playerSettings[player] = SettingsConfig.Sanitize(data.settings)
 	syncSettingsAttributes(player)
@@ -1990,6 +2290,16 @@ local function copyNumberMap(source)
 	for key, value in pairs(source or {}) do
 		if type(key) == "string" and type(value) == "number" then
 			copy[key] = value
+		end
+	end
+	return copy
+end
+
+local function copyTutorialDiscoveries(source)
+	local copy = {}
+	for discoveryId in pairs(DISCOVERY_TUTORIAL_IDS) do
+		if source and source[discoveryId] == true then
+			copy[discoveryId] = true
 		end
 	end
 	return copy
@@ -2032,7 +2342,7 @@ local function serializePlayerData(player)
 	end
 
 	return {
-		version = 6,
+		version = 7,
 		inventory = savedInventory,
 		upgrades = sanitizeProgression(playerUpgradeLevels[player], savedInventory, ProgressionConfig.NormalizeUpgradeLevel),
 		fusions = sanitizeProgression(playerFusionRanks[player], savedInventory, ProgressionConfig.NormalizeFusionRank),
@@ -2043,6 +2353,7 @@ local function serializePlayerData(player)
 		energy = energy and energy.Value or 0,
 		luck = luck and luck.Value or 5,
 		worldFragments = getWorldFragments(player),
+		tutorialDiscoveries = copyTutorialDiscoveries(playerTutorialDiscoveries[player]),
 		settings = SettingsConfig.Sanitize(playerSettings[player]),
 		world1 = {
 			camps = savedCamps,
@@ -2083,6 +2394,7 @@ local function onPlayerAdded(player)
 	playerEquipment[player] = { Weapon = nil, Relic = nil }
 	playerUpgradeLevels[player] = {}
 	playerFusionRanks[player] = {}
+	playerTutorialDiscoveries[player] = {}
 	playerSettings[player] = SettingsConfig.Default()
 	syncSettingsAttributes(player)
 	playerWorldProgress[player] = {
@@ -2102,6 +2414,9 @@ local function onPlayerAdded(player)
 	player:SetAttribute("DataPersistenceAvailable", persistenceAvailable)
 	grantStudioTestInventory(player)
 	local tutorialProgress = getWorldProgress(player)
+	if tutorialProgress.tutorialStage == TUTORIAL_STAGE.VisitShop then
+		ensureTutorialShopFunds(player)
+	end
 	if tutorialProgress.tutorialStage >= TUTORIAL_STAGE.Forge
 		and tutorialProgress.tutorialStage < TUTORIAL_STAGE.Complete then
 		grantTutorialLoadout(player)
@@ -2149,6 +2464,7 @@ Players.PlayerRemoving:Connect(function(player)
 	playerFusionRanks[player] = nil
 	playerWorldProgress[player] = nil
 	playerTutorialLoans[player] = nil
+	playerTutorialDiscoveries[player] = nil
 	playerStudioTestGrants[player] = nil
 	playerSettings[player] = nil
 	playerDataLoaded[player] = nil
@@ -2539,6 +2855,18 @@ local chronicleModel = worldInteractives and worldInteractives:FindFirstChild("W
 local chroniclePrompt = chronicleModel and chronicleModel:FindFirstChild("WorldChroniclePrompt", true)
 local forgeModel = worldInteractives and worldInteractives:FindFirstChild("WorldForge")
 local forgePrompt = forgeModel and forgeModel:FindFirstChild("ForgePrompt", true)
+local shopModel = worldInteractives and worldInteractives:FindFirstChild("WorldMerchantShop")
+local shopPrompt = shopModel and shopModel:FindFirstChild("ShopPrompt", true)
+if shopModel and not shopPrompt then
+	local promptHost = shopModel:FindFirstChild("ShopFocusTarget", true)
+		or shopModel:FindFirstChild("ShopSignAnchor", true)
+	if promptHost and promptHost:IsA("BasePart") then
+		shopPrompt = Instance.new("ProximityPrompt")
+		shopPrompt.Name = "ShopPrompt"
+		shopPrompt.ObjectText = "Wayfarer's Shop"
+		shopPrompt.Parent = promptHost
+	end
+end
 local bossAltar = worldInteractives and worldInteractives:FindFirstChild("BossAltar")
 local bossPrompt = bossAltar and bossAltar:FindFirstChild("BossPrompt", true)
 local portalModel = worldInteractives and worldInteractives:FindFirstChild("World2Portal")
@@ -2550,6 +2878,7 @@ local bossSpawn = EnemySpawns:FindFirstChild("GroveWardenSpawn")
 local tutorialPrompts = {
 	{ prompt = chroniclePrompt, actionText = "Study Chronicle" },
 	{ prompt = forgePrompt, actionText = "Claim Trial Gear" },
+	{ prompt = shopPrompt, actionText = "Browse Offerings" },
 	{ prompt = bossPrompt, actionText = "Challenge Warden" },
 	{ prompt = portalPrompt, actionText = "Enter Threshold" },
 }
@@ -2598,23 +2927,40 @@ if forgePrompt and forgePrompt:IsA("ProximityPrompt") then
 			sendWorldMessage(
 				player,
 				"ALTAR AWAKENED",
-				"Spend Essence on healing, permanent Luck, and temporary battle blessings."
+				"Temper gear with World Fragments, fuse three permanent copies, or salvage spare copies for fragments."
 			)
 			return
 		end
 
 		grantTutorialLoadout(player)
 		if progress.tutorialStage == TUTORIAL_STAGE.Forge then
-			advanceTutorial(
+			local advanced = advanceTutorial(
 				player,
-				TUTORIAL_STAGE.EquipWeapon,
+				TUTORIAL_STAGE.TemperWeapon,
 				"TRIAL GEAR CLAIMED",
-				"Open Items, select the Void Needle, and press Equip. The loaned gear returns when the tutorial ends."
+				"Read the Void Needle stats, then choose Temper Free. Permanent upgrades normally consume World Fragments."
 			)
+			if advanced then
+				sendInventorySnapshot(player)
+			end
 		else
 			sendWorldMessage(player, "TRIAL GEAR READY", "Open Items to equip the Void Needle or Riftwing Crest tutorial loan.")
 			sendWorldProgress(player)
 		end
+	end)
+end
+
+if shopPrompt and shopPrompt:IsA("ProximityPrompt") then
+	shopPrompt.Triggered:Connect(function(player)
+		if not playerDataLoaded[player] then return end
+		if getWorldProgress(player).tutorialStage == TUTORIAL_STAGE.VisitShop then
+			ensureTutorialShopFunds(player)
+		end
+		WorldInteraction:FireClient(player, {
+			kind = "OpenShop",
+			title = "WAYFARER'S SHOP",
+			text = "Spend Essence on healing, permanent Luck, and temporary battle blessings.",
+		})
 	end)
 end
 
@@ -2686,6 +3032,17 @@ if portalPrompt and portalPrompt:IsA("ProximityPrompt") then
 			)
 			if not completedNow then
 				sendWorldMessage(player, "WORLD I COMPLETE", "The next world waits beyond the threshold.")
+			else
+				WorldInteraction:FireClient(player, {
+					kind = "Story",
+					id = "world1_complete",
+					category = "WORLD I COMPLETE",
+					speaker = "THE CHRONICLE",
+					title = "THE GROVE REMEMBERS",
+					story = {
+						"The Grove speaks your name again. Carry what chance entrusted to you; beyond this veil, stranger worlds are already listening.",
+					},
+				})
 			end
 		end
 	end)

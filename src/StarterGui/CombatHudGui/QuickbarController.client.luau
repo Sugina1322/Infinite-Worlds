@@ -15,7 +15,9 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local InventoryUpdated = remotes:WaitForChild("InventoryUpdated")
 local RequestInventory = remotes:WaitForChild("RequestInventory")
 local InventoryAction = remotes:WaitForChild("InventoryAction")
-local OpenInventory = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenInventory")
+local clientSignals = ReplicatedStorage:WaitForChild("ClientSignals")
+local OpenInventory = clientSignals:WaitForChild("OpenInventory")
+local PlaySFX = clientSignals:WaitForChild("PlaySFX")
 
 local gui = script.Parent
 local root = gui:WaitForChild("Root")
@@ -517,8 +519,12 @@ local function activateSlot(index)
 				render(response.snapshot)
 			end
 			showStatus(response.message or "Equipment updated.", response.ok and COLORS.gold or COLORS.error, 1.8)
+			if not response.ok then
+				PlaySFX:Fire("UIError")
+			end
 		else
 			showStatus("The cache could not bind that item.", COLORS.error, 2.2)
+			PlaySFX:Fire("UIError")
 		end
 	end)
 end

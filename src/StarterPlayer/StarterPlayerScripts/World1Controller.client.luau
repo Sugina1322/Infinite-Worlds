@@ -404,6 +404,10 @@ maybeShowTutorialIntro = function()
 	if tutorialIntroShown or not gui.Enabled or type(tutorial) ~= "table" or not tutorial.active then
 		return
 	end
+	if type(tutorial.story) == "table" and #tutorial.story > 0 then
+		tutorialIntroShown = true
+		return
+	end
 	tutorialIntroShown = true
 	showToast({
 		kind = "Tutorial",
@@ -425,17 +429,30 @@ syncEnabled()
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "ForgePrompt" then
 		local tutorial = latestProgress and latestProgress.tutorial
-		if tutorial and tutorial.active then
-			local starterItemId = (tutorial.stage or 99) <= 3 and "void_needle" or nil
-			OpenInventory:Fire(starterItemId, "Weapon", "Forge")
-		else
-			OpenShop:Fire("WorldForge")
+		if tutorial and tutorial.active and tutorial.id == "chronicle" then
+			return
 		end
+		local starterItemId = tutorial and tutorial.active
+			and (tutorial.id == "forge" or tutorial.id == "temper_weapon" or tutorial.id == "equip_weapon")
+			and "void_needle" or nil
+		OpenInventory:Fire(starterItemId, starterItemId and "Weapon" or "All", "Forge")
 	end
 end)
 
 WorldProgressUpdated.OnClientEvent:Connect(renderProgress)
-WorldInteraction.OnClientEvent:Connect(showToast)
+WorldInteraction.OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" and payload.kind == "OpenShop" then
+		OpenShop:Fire("WorldMerchantShop")
+		return
+	end
+	if type(payload) == "table" and payload.kind == "Story" then
+		return
+	end
+	if type(payload) == "table" and payload.kind == "TutorialCutscene" then
+		return
+	end
+	showToast(payload)
+end)
 
 local camera = Workspace.CurrentCamera
 if camera then

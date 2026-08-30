@@ -12,7 +12,9 @@ local InventoryUpdated = remotes:WaitForChild("InventoryUpdated")
 local LootDropped = remotes:WaitForChild("LootDropped")
 local RequestInventory = remotes:WaitForChild("RequestInventory")
 local InventoryAction = remotes:WaitForChild("InventoryAction")
-local OpenInventory = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenInventory")
+local clientSignals = ReplicatedStorage:WaitForChild("ClientSignals")
+local OpenInventory = clientSignals:WaitForChild("OpenInventory")
+local PlaySFX = clientSignals:WaitForChild("PlaySFX")
 
 local gui = script.Parent
 local root = gui:WaitForChild("Root")
@@ -586,6 +588,7 @@ local function updateDetail()
 		local effectiveDamage = item.effectiveDamage or baseDamage
 		local fragments = latestSnapshot and latestSnapshot.worldFragments or 0
 		local salvageFragments = item.salvageFragments or item.materialValue or 1
+		local tutorialFreeTemper = item.tutorialFreeTemper == true
 
 		detailEquippable = equippable
 		itemNameLabel.Text = item.name
@@ -602,7 +605,12 @@ local function updateDetail()
 		else
 			itemTypeLabel.Text = string.upper(item.type) .. "  |  x" .. tostring(item.count) .. " OWNED"
 		end
-		descriptionLabel.Text = item.description or "A relic recovered from an unstable world."
+		if tutorialFreeTemper then
+			itemTypeLabel.Text = "STAT GUIDE  |  POWER = DAMAGE  |  U+ = TEMPER  |  F = FUSION"
+			descriptionLabel.Text = "Rarity reflects this item's RNG odds. Tempering raises Power; Fusion consumes three permanent copies. This first temper is free."
+		else
+			descriptionLabel.Text = item.description or "A relic recovered from an unstable world."
+		end
 		if effectiveDamage > 0 and effectiveDamage ~= baseDamage then
 			damageLabel.Text = "POWER " .. tostring(baseDamage) .. " > " .. tostring(effectiveDamage)
 		elseif effectiveDamage > 0 then
@@ -626,14 +634,17 @@ local function updateDetail()
 		upgradeButton.Visible = equippable
 		upgradeButton.Interactable = upgradeReady
 		upgradeButton.Active = upgradeReady
-		if upgradeMaxed then
+		if tutorialFreeTemper then
+			upgradeButton.Text = "TEMPER FREE"
+		elseif upgradeMaxed then
 			upgradeButton.Text = "UPGRADE MAX"
 		elseif fragments < (item.upgradeCost or 0) then
 			upgradeButton.Text = "NEED " .. tostring(item.upgradeCost) .. "F"
 		else
 			upgradeButton.Text = "UPGRADE " .. tostring(item.upgradeCost) .. "F"
 		end
-		upgradeButton.BackgroundColor3 = upgradeReady and COLORS.bronze or COLORS.warmInk
+		upgradeButton.BackgroundColor3 = tutorialFreeTemper and COLORS.jade
+			or (upgradeReady and COLORS.bronze or COLORS.warmInk)
 		upgradeButton.TextColor3 = upgradeReady and COLORS.ivory or COLORS.muted
 
 		local fusionMaxed = item.fusionCost == nil
@@ -837,8 +848,18 @@ local function invokeInventoryAction(action, item)
 				render(response.snapshot)
 			end
 			setMessage(response.message or "", response.ok and COLORS.gold or COLORS.error, 3.5)
+			if response.ok then
+				if action == "upgrade" or action == "fuse" then
+					PlaySFX:Fire("ForgeSuccess")
+				elseif action == "salvage" then
+					PlaySFX:Fire("Salvage")
+				end
+			else
+				PlaySFX:Fire("UIError")
+			end
 		else
 			setMessage("The cache could not complete that action.", COLORS.error, 3.5)
+			PlaySFX:Fire("UIError")
 			updateDetail()
 		end
 	end)

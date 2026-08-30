@@ -286,22 +286,33 @@ local function addPulse(object)
 	tween:Play()
 end
 
-local function refreshInventoryPulse()
+local function refreshGuiPulses()
 	clearInventoryPulse()
-	if not latestTutorial or not latestTutorial.active or latestTutorial.targetId ~= "Inventory" then
+	if not latestTutorial or not latestTutorial.active then
 		return
 	end
-	local inventoryGui = playerGui:FindFirstChild("InventoryGui")
-	local combatHud = playerGui:FindFirstChild("CombatHudGui")
-	local isRelicLesson = latestTutorial.id == "equip_relic"
-	local preferredItemId = isRelicLesson and "riftwing_crest" or "void_needle"
-	addPulse(inventoryGui and inventoryGui:FindFirstChild("EquipButton", true))
-	addPulse(combatHud and combatHud:FindFirstChild(isRelicLesson and "RelicSlot" or "WeaponSlot", true))
-	if inventoryGui then
-		for _, descendant in ipairs(inventoryGui:GetDescendants()) do
-			if descendant:IsA("GuiObject") and descendant:GetAttribute("ItemId") == preferredItemId then
-				addPulse(descendant)
+
+	if latestTutorial.targetId == "Inventory" then
+		local inventoryGui = playerGui:FindFirstChild("InventoryGui")
+		local combatHud = playerGui:FindFirstChild("CombatHudGui")
+		local isRelicLesson = latestTutorial.id == "equip_relic"
+		local isTemperLesson = latestTutorial.id == "temper_weapon"
+		local preferredItemId = isRelicLesson and "riftwing_crest" or "void_needle"
+		addPulse(inventoryGui and inventoryGui:FindFirstChild(isTemperLesson and "UpgradeButton" or "EquipButton", true))
+		addPulse(combatHud and combatHud:FindFirstChild(isRelicLesson and "RelicSlot" or "WeaponSlot", true))
+		if inventoryGui then
+			for _, descendant in ipairs(inventoryGui:GetDescendants()) do
+				if descendant:IsA("GuiObject") and descendant:GetAttribute("ItemId") == preferredItemId then
+					addPulse(descendant)
+				end
 			end
+		end
+	elseif latestTutorial.targetId == "Shop" then
+		local shopGui = playerGui:FindFirstChild("ShopGui")
+		local root = shopGui and shopGui:FindFirstChild("Root")
+		if root and root.Visible then
+			addPulse(shopGui:FindFirstChild("fortune_incense", true))
+			addPulse(shopGui:FindFirstChild("PurchaseButton", true))
 		end
 	end
 end
@@ -322,9 +333,14 @@ end
 
 local function findInventoryGuiTarget()
 	local inventoryGui = playerGui:FindFirstChild("InventoryGui")
-	local preferredItemId = latestTutorial and latestTutorial.id == "equip_relic"
-		and "riftwing_crest" or "void_needle"
+	local isRelicLesson = latestTutorial and latestTutorial.id == "equip_relic"
+	local isTemperLesson = latestTutorial and latestTutorial.id == "temper_weapon"
+	local preferredItemId = isRelicLesson and "riftwing_crest" or "void_needle"
 	if inventoryGui and inventoryGui.Enabled then
+		local actionButton = inventoryGui:FindFirstChild(isTemperLesson and "UpgradeButton" or "EquipButton", true)
+		if isGuiTargetVisible(actionButton) then
+			return actionButton
+		end
 		for _, descendant in ipairs(inventoryGui:GetDescendants()) do
 			if descendant:IsA("GuiObject")
 				and descendant:GetAttribute("ItemId") == preferredItemId
@@ -338,6 +354,24 @@ local function findInventoryGuiTarget()
 	local openButton = combatHud and (combatHud:FindFirstChild("OpenInventoryButton", true)
 		or combatHud:FindFirstChild("ItemsButton", true))
 	return isGuiTargetVisible(openButton) and openButton or nil
+end
+
+local function findShopGuiTarget()
+	local shopGui = playerGui:FindFirstChild("ShopGui")
+	local root = shopGui and shopGui:FindFirstChild("Root")
+	if root and root.Visible then
+		local purchaseButton = shopGui:FindFirstChild("PurchaseButton", true)
+		if isGuiTargetVisible(purchaseButton) then
+			return purchaseButton
+		end
+	end
+	return nil
+end
+
+local function shopGuiOpen()
+	local shopGui = playerGui:FindFirstChild("ShopGui")
+	local root = shopGui and shopGui:FindFirstChild("Root")
+	return root ~= nil and root.Visible
 end
 
 local function ensurePathAttachment()
@@ -443,6 +477,10 @@ local function resolveTarget(targetId)
 	elseif targetId == "Forge" then
 		local forge = interactives and interactives:FindFirstChild("WorldForge")
 		return forge and forge:FindFirstChild("ForgeCore", true)
+	elseif targetId == "Shop" then
+		local shop = interactives and interactives:FindFirstChild("WorldMerchantShop")
+		return shop and (shop:FindFirstChild("ShopFocusTarget", true)
+			or shop:FindFirstChild("ShopSignAnchor", true))
 	elseif targetId == "Mossbound" or targetId == "Riftfang" or targetId == "Stonebark" then
 		return findCampTarget(targetId)
 	elseif targetId == "BossAltar" then
@@ -480,7 +518,8 @@ end
 
 local function refreshTarget()
 	local targetId = latestTutorial and latestTutorial.targetId
-	if not latestTutorial or not latestTutorial.active or targetId == nil or targetId == "Inventory" then
+	local guiTargetActive = targetId == "Inventory" or (targetId == "Shop" and shopGuiOpen())
+	if not latestTutorial or not latestTutorial.active or targetId == nil or guiTargetActive then
 		currentTarget = nil
 		targetHighlight.Adornee = nil
 		return
@@ -497,7 +536,7 @@ local function renderTutorial(tutorial)
 	latestTutorial = type(tutorial) == "table" and tutorial or nil
 	markerTitle.Text = latestTutorial and (latestTutorial.targetLabel or latestTutorial.title or "NEXT TRIAL") or "NEXT TRIAL"
 	refreshTarget()
-	refreshInventoryPulse()
+	refreshGuiPulses()
 end
 
 WorldProgressUpdated.OnClientEvent:Connect(function(snapshot)
@@ -507,15 +546,26 @@ WorldProgressUpdated.OnClientEvent:Connect(function(snapshot)
 end)
 
 InventoryUpdated.OnClientEvent:Connect(function()
-	task.defer(refreshInventoryPulse)
+	task.defer(refreshGuiPulses)
 end)
 
 if combatGui then
 	combatGui:GetPropertyChangedSignal("Enabled"):Connect(function()
 		refreshTarget()
-		refreshInventoryPulse()
+		refreshGuiPulses()
 	end)
 end
+
+task.spawn(function()
+	local shopGui = playerGui:WaitForChild("ShopGui", 10)
+	local shopRoot = shopGui and shopGui:WaitForChild("Root", 10)
+	if shopRoot then
+		shopRoot:GetPropertyChangedSignal("Visible"):Connect(function()
+			refreshTarget()
+			refreshGuiPulses()
+		end)
+	end
+end)
 
 RunService.Heartbeat:Connect(function(deltaTime)
 	refreshElapsed += deltaTime
@@ -524,10 +574,12 @@ RunService.Heartbeat:Connect(function(deltaTime)
 		refreshTarget()
 	end
 
+	local guiTargetActive = latestTutorial and (latestTutorial.targetId == "Inventory"
+		or (latestTutorial.targetId == "Shop" and shopGuiOpen()))
 	local visible = gameplayActive()
 		and latestTutorial ~= nil
 		and latestTutorial.active == true
-		and latestTutorial.targetId ~= "Inventory"
+		and not guiTargetActive
 		and currentTarget ~= nil
 	local position = visible and targetPosition(currentTarget) or nil
 	if not position then
@@ -537,8 +589,8 @@ RunService.Heartbeat:Connect(function(deltaTime)
 		motes.Rate = 0
 		guideLight.Brightness = 0
 		targetHighlight.Enabled = false
-		if gameplayActive() and latestTutorial and latestTutorial.active and latestTutorial.targetId == "Inventory" then
-			showGuiDirection(findInventoryGuiTarget())
+		if gameplayActive() and latestTutorial and latestTutorial.active and guiTargetActive then
+			showGuiDirection(latestTutorial.targetId == "Shop" and findShopGuiTarget() or findInventoryGuiTarget())
 		else
 			directionFrame.Visible = false
 		end

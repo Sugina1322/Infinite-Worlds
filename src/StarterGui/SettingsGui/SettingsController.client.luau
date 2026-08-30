@@ -10,7 +10,9 @@ local playerGui = player:WaitForChild("PlayerGui")
 local gui = script.Parent
 local SettingsConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("SettingsConfig"))
 local SettingsAction = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SettingsAction")
-local OpenSettings = ReplicatedStorage:WaitForChild("ClientSignals"):WaitForChild("OpenSettings")
+local clientSignals = ReplicatedStorage:WaitForChild("ClientSignals")
+local OpenSettings = clientSignals:WaitForChild("OpenSettings")
+local PlaySFX = clientSignals:WaitForChild("PlaySFX")
 
 gui.IgnoreGuiInset = true
 gui.ScreenInsets = Enum.ScreenInsets.None
@@ -521,6 +523,7 @@ savePatch = function(patch)
 		else
 			statusLabel.Text = "SAVE FAILED"
 			statusLabel.TextColor3 = COLORS.danger
+			PlaySFX:Fire("UIError")
 		end
 	end)
 end

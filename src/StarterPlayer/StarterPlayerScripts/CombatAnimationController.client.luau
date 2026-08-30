@@ -25,6 +25,10 @@ local RIFTWING_MOVE_ANIMATION_ID = "rbxassetid://616010382"
 local RIFTWING_TRACK_FADE = 0.32
 local RIFTWING_TRACK_EPSILON = 0.001
 local BOW_IK_RESPONSE = 16
+local VOID_AWAKENING_ITEM_ID = "void_needle"
+local VOID_RECOIL_TIME = 0.58
+local VOID_RELEASE_START = 1.62
+local VOID_RELEASE_TIME = 1.18
 
 local RiftwingAttackPose = {
 	[1] = {
@@ -74,6 +78,41 @@ local RiftwingAttackPose = {
 			rightKnee = CFrame.Angles(math.rad(-7), 0, 0),
 			leftKnee = CFrame.Angles(math.rad(-4), 0, 0),
 		},
+	},
+}
+
+-- This pose is layered after Roblox's Animator, so both Motor6D and newer
+-- AnimationConstraint avatars hold the same silhouette during the reveal.
+local VoidAwakeningPose = {
+	overwhelmed = {
+		root = CFrame.new(0, -0.1, 0.14) * CFrame.Angles(math.rad(9), math.rad(-9), math.rad(-5)),
+		waist = CFrame.new(0, -0.04, 0.09) * CFrame.Angles(math.rad(17), math.rad(-14), math.rad(-4)),
+		neck = CFrame.Angles(math.rad(20), math.rad(8), math.rad(5)),
+		rightShoulder = CFrame.Angles(math.rad(-66), math.rad(12), math.rad(34)),
+		rightElbow = CFrame.Angles(math.rad(-78), math.rad(-3), math.rad(-13)),
+		rightWrist = CFrame.Angles(math.rad(3), math.rad(2), math.rad(7)),
+		leftShoulder = CFrame.Angles(math.rad(-43), math.rad(-13), math.rad(-35)),
+		leftElbow = CFrame.Angles(math.rad(-72), 0, math.rad(14)),
+		leftWrist = CFrame.Angles(math.rad(-16), math.rad(-8), math.rad(-7)),
+		rightHip = CFrame.Angles(math.rad(-6), 0, math.rad(5)),
+		leftHip = CFrame.Angles(math.rad(4), 0, math.rad(-5)),
+		rightKnee = CFrame.Angles(math.rad(4), 0, 0),
+		leftKnee = CFrame.Angles(math.rad(6), 0, 0),
+	},
+	awakened = {
+		root = CFrame.new(0, 0.12, -0.06) * CFrame.Angles(math.rad(-8), math.rad(3), 0),
+		waist = CFrame.Angles(math.rad(10), math.rad(4), 0),
+		neck = CFrame.Angles(math.rad(13), math.rad(-2), 0),
+		rightShoulder = CFrame.Angles(math.rad(-108), math.rad(7), math.rad(48)),
+		rightElbow = CFrame.Angles(math.rad(-22), 0, math.rad(-5)),
+		rightWrist = CFrame.Angles(math.rad(-4), math.rad(1), math.rad(4)),
+		leftShoulder = CFrame.Angles(math.rad(-12), math.rad(-5), math.rad(-68)),
+		leftElbow = CFrame.Angles(math.rad(-4), 0, math.rad(3)),
+		leftWrist = CFrame.Angles(math.rad(4), 0, math.rad(-3)),
+		rightHip = CFrame.Angles(math.rad(2), 0, math.rad(3)),
+		leftHip = CFrame.Angles(math.rad(-2), 0, math.rad(-3)),
+		rightKnee = IDENTITY,
+		leftKnee = IDENTITY,
 	},
 }
 
@@ -838,6 +877,8 @@ local activeComboStage = 1
 local bareTrailPlayed = false
 local combatReadyUntil = -math.huge
 local trackedWeaponGrip
+local trackedWeaponGripBaseC0
+local voidGripFlipped = false
 local trackedAnimateScript
 local animateScriptWasEnabled = false
 local riftwingAnimationOverrideActive = false
@@ -856,6 +897,30 @@ local bowIKWeight = 0
 local function smooth(value)
 	value = math.clamp(value, 0, 1)
 	return value * value * (3 - 2 * value)
+end
+
+local function voidAwakeningOffset(name, elapsed)
+	local overwhelmed = VoidAwakeningPose.overwhelmed[name] or IDENTITY
+	local awakened = VoidAwakeningPose.awakened[name] or IDENTITY
+	local recoilAlpha = smooth(elapsed / VOID_RECOIL_TIME)
+	local releaseAlpha = smooth((elapsed - VOID_RELEASE_START) / VOID_RELEASE_TIME)
+	local pose = IDENTITY:Lerp(overwhelmed, recoilAlpha):Lerp(awakened, releaseAlpha)
+
+	-- A tight tremor sells the initial overload; it resolves into a slow,
+	-- controlled lift once the character has accepted the Needle's power.
+	local overload = recoilAlpha * (1 - releaseAlpha)
+	if name == "root" then
+		local tremor = math.sin(elapsed * 25) * overload
+		local hover = math.sin(elapsed * 2.1) * (0.015 + releaseAlpha * 0.025)
+		pose *= CFrame.new(tremor * 0.008, hover, 0)
+			* CFrame.Angles(0, 0, math.rad(tremor * 0.75))
+	elseif name == "rightShoulder" or name == "leftShoulder" then
+		pose *= CFrame.Angles(math.rad(math.sin(elapsed * 29) * 0.65 * overload), 0, 0)
+	elseif name == "neck" then
+		pose *= CFrame.Angles(0, math.rad(math.sin(elapsed * 23) * 0.5 * overload), 0)
+	end
+
+	return pose
 end
 
 local function setLocomotionState(nextState)
@@ -1027,8 +1092,13 @@ local function restoreRig()
 	restoreRunningSound()
 	if trackedWeaponGrip and trackedWeaponGrip.Parent then
 		trackedWeaponGrip.Transform = IDENTITY
+		if trackedWeaponGripBaseC0 then
+			trackedWeaponGrip.C0 = trackedWeaponGripBaseC0
+		end
 	end
 	trackedWeaponGrip = nil
+	trackedWeaponGripBaseC0 = nil
+	voidGripFlipped = false
 	for joint in pairs(basePose) do
 		if joint.Parent then
 			joint.Transform = IDENTITY
@@ -1058,8 +1128,13 @@ local function currentWeaponGrip()
 	if trackedWeaponGrip ~= grip then
 		if trackedWeaponGrip and trackedWeaponGrip.Parent then
 			trackedWeaponGrip.Transform = IDENTITY
+			if trackedWeaponGripBaseC0 then
+				trackedWeaponGrip.C0 = trackedWeaponGripBaseC0
+			end
 		end
 		trackedWeaponGrip = grip
+		trackedWeaponGripBaseC0 = grip and grip.C0 or nil
+		voidGripFlipped = false
 	end
 	return trackedWeaponGrip
 end
@@ -1375,12 +1450,15 @@ RunService.PreSimulation:Connect(function(deltaTime)
 
 	local profile = currentProfile()
 	local equipped = profile ~= Profiles.BareHands
+	local voidAwakeningActive = player:GetAttribute("IWTutorialCutsceneActive") == true
+		and player:GetAttribute("IWTutorialCutsceneItemId") == VOID_AWAKENING_ITEM_ID
 	local bowCharging = equipped and profile.profileName == "Bow" and player:GetAttribute("LocalBowCharging") == true
 	local bowChargeAlpha = bowCharging and math.clamp(tonumber(player:GetAttribute("LocalBowChargeAlpha")) or 0, 0, 1) or 0
 	if profile.profileName == "Bow" or bowIKRig then
 		updateBowIK(deltaTime, bowCharging)
 	end
 	local riftwingEquipped = player:GetAttribute("EquippedRelicId") == RIFTWING_RELIC_ID
+		and not voidAwakeningActive
 	setRiftwingAnimationOverride(riftwingEquipped)
 	local runningSound = rootPart:FindFirstChild("Running")
 	if runningSound ~= trackedRunningSound then
@@ -1423,6 +1501,8 @@ RunService.PreSimulation:Connect(function(deltaTime)
 	end
 
 	local now = os.clock()
+	local voidPoseStartedAt = tonumber(player:GetAttribute("IWTutorialCutscenePoseStartedAt")) or now
+	local voidAwakeningElapsed = math.max(0, now - voidPoseStartedAt)
 	local breathe = math.sin(now * 1.7)
 	local attackElapsed = now - attackStartedAt
 	local timings = activeAttackMotion.timings
@@ -1579,6 +1659,10 @@ RunService.PreSimulation:Connect(function(deltaTime)
 					animationSuppression = (bowCharging and 0.28 or 0.15) * stanceWeight
 				end
 			end
+			if voidAwakeningActive then
+				customOffset = voidAwakeningOffset(name, voidAwakeningElapsed)
+				animationSuppression = 1
+			end
 			if not (bowCharging and isUpperBody and bowIKRig) then
 				setJointPose(
 					joint,
@@ -1592,16 +1676,28 @@ RunService.PreSimulation:Connect(function(deltaTime)
 
 	local grip = currentWeaponGrip()
 	if grip then
-		if profile.profileName == "Bow" and grip.Name == "LeftGrip" and grip.Part0 then
-			local camera = workspace.CurrentCamera
-			local forward = bowCharging and camera and camera.CFrame.LookVector or rootPart.CFrame.LookVector
-			if math.abs(forward:Dot(Vector3.yAxis)) > 0.96 then forward = rootPart.CFrame.LookVector end
-			local desired = CFrame.lookAt(grip.Part0.Position, grip.Part0.Position + forward, Vector3.yAxis)
+		if voidAwakeningActive and trackedWeaponGripBaseC0 then
+			-- The equip grip points the Needle downward once the arm is raised.
+			-- Flip only for the reveal, then restore it behind the closing blink.
 			grip.Transform = IDENTITY
-			grip.C0 = grip.Part0.CFrame:ToObjectSpace(desired * grip.C1)
+			grip.C0 = trackedWeaponGripBaseC0 * CFrame.Angles(math.pi, 0, 0)
+			voidGripFlipped = true
 		else
-			-- A real grip stays locked in the palm; the wrist and arm drive the weapon.
-			grip.Transform = IDENTITY
+			if voidGripFlipped and trackedWeaponGripBaseC0 then
+				grip.C0 = trackedWeaponGripBaseC0
+				voidGripFlipped = false
+			end
+			if profile.profileName == "Bow" and grip.Name == "LeftGrip" and grip.Part0 then
+				local camera = workspace.CurrentCamera
+				local forward = bowCharging and camera and camera.CFrame.LookVector or rootPart.CFrame.LookVector
+				if math.abs(forward:Dot(Vector3.yAxis)) > 0.96 then forward = rootPart.CFrame.LookVector end
+				local desired = CFrame.lookAt(grip.Part0.Position, grip.Part0.Position + forward, Vector3.yAxis)
+				grip.Transform = IDENTITY
+				grip.C0 = grip.Part0.CFrame:ToObjectSpace(desired * grip.C1)
+			else
+				-- A real grip stays locked in the palm; the wrist and arm drive the weapon.
+				grip.Transform = IDENTITY
+			end
 		end
 	end
 end)

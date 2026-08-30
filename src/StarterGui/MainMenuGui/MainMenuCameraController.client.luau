@@ -43,8 +43,8 @@ local CameraPresets = {
 	),
 
 	Shop = CFrame.lookAt(
-		Vector3.new(-22, 11, 20), -- Tweak the Shop camera position here.
-		Vector3.new(-5, 4, 0)     -- Tweak the Shop look target here.
+		Vector3.new(21, 10, 19), -- Tweak the Shop camera position here.
+		Vector3.new(36, 5.4, 2)  -- Tweak the Shop landmark look target here.
 	),
 
 	Inventory = CFrame.lookAt(
@@ -61,8 +61,8 @@ local CameraPresets = {
 -- Optional closer click positions. If omitted, the button uses CameraPresets[buttonName].
 local ClickCameraPresets = {
 	Shop = CFrame.lookAt(
-		Vector3.new(-14, 8, 14), -- Tweak the opened Shop camera position here.
-		Vector3.new(-4, 4, 0)    -- Tweak the opened Shop look target here.
+		Vector3.new(25, 8.2, 13), -- Tweak the opened Shop camera position here.
+		Vector3.new(36, 5, 2)     -- Tweak the opened Shop landmark look target here.
 	),
 
 	Inventory = CFrame.lookAt(
@@ -80,6 +80,7 @@ local currentCameraTween = nil
 local activeUiTweens = {}
 local menuActive = true
 local selectedMenu = nil
+player:SetAttribute("IWGameplayStarted", false)
 
 local function applyTransparentWorldOverlay()
 	root.BackgroundTransparency = 1
@@ -158,6 +159,7 @@ local function restoreGameplayCamera()
 	gui.Enabled = false
 	inGameMenuGui.Enabled = true
 	combatHudGui.Enabled = true
+	player:SetAttribute("IWGameplayStarted", true)
 end
 
 local function hideMenuFrames()
