@@ -29,6 +29,45 @@ local VOID_AWAKENING_ITEM_ID = "void_needle"
 local VOID_RECOIL_TIME = 0.58
 local VOID_RELEASE_START = 1.62
 local VOID_RELEASE_TIME = 1.18
+local ATTACK_HANDOFF_EPSILON = 0.001
+
+-- Infinite Worlds combat is authored against the full R15 hierarchy. Roblox's
+-- avatar type itself is selected in Studio's Avatar Settings, so this contract
+-- keeps the controller from binding an R6 shoulder as if it had elbows/wrists.
+local R15_REQUIRED_PARTS = {
+	"HumanoidRootPart",
+	"LowerTorso",
+	"UpperTorso",
+	"Head",
+	"RightUpperArm",
+	"RightLowerArm",
+	"RightHand",
+	"LeftUpperArm",
+	"LeftLowerArm",
+	"LeftHand",
+	"RightUpperLeg",
+	"RightLowerLeg",
+	"RightFoot",
+	"LeftUpperLeg",
+	"LeftLowerLeg",
+	"LeftFoot",
+}
+
+local R15_JOINT_SPECS = {
+	{ key = "root", names = { "Root", "RootJoint" }, drivenPart = "LowerTorso" },
+	{ key = "waist", names = { "Waist" }, drivenPart = "UpperTorso" },
+	{ key = "neck", names = { "Neck" }, drivenPart = "Head" },
+	{ key = "rightShoulder", names = { "RightShoulder" }, drivenPart = "RightUpperArm" },
+	{ key = "rightElbow", names = { "RightElbow" }, drivenPart = "RightLowerArm" },
+	{ key = "rightWrist", names = { "RightWrist" }, drivenPart = "RightHand" },
+	{ key = "leftShoulder", names = { "LeftShoulder" }, drivenPart = "LeftUpperArm" },
+	{ key = "leftElbow", names = { "LeftElbow" }, drivenPart = "LeftLowerArm" },
+	{ key = "leftWrist", names = { "LeftWrist" }, drivenPart = "LeftHand" },
+	{ key = "rightHip", names = { "RightHip" }, drivenPart = "RightUpperLeg" },
+	{ key = "rightKnee", names = { "RightKnee" }, drivenPart = "RightLowerLeg" },
+	{ key = "leftHip", names = { "LeftHip" }, drivenPart = "LeftUpperLeg" },
+	{ key = "leftKnee", names = { "LeftKnee" }, drivenPart = "LeftLowerLeg" },
+}
 
 local RiftwingAttackPose = {
 	[1] = {
@@ -121,11 +160,11 @@ local Profiles = {
 		profileName = "BareHands",
 		timings = { windup = 0.13, strike = 0.24, finish = 0.52 },
 		stance = {
-			rightShoulder = CFrame.Angles(math.rad(-16), math.rad(-6), math.rad(18)),
-			rightElbow = CFrame.Angles(math.rad(-42), 0, math.rad(-8)),
+			rightShoulder = CFrame.Angles(math.rad(18), math.rad(-6), math.rad(18)),
+			rightElbow = CFrame.Angles(math.rad(58), 0, math.rad(-8)),
 			rightWrist = CFrame.Angles(0, math.rad(3), math.rad(5)),
-			leftShoulder = CFrame.Angles(math.rad(-16), math.rad(6), math.rad(-18)),
-			leftElbow = CFrame.Angles(math.rad(-42), 0, math.rad(8)),
+			leftShoulder = CFrame.Angles(math.rad(18), math.rad(6), math.rad(-18)),
+			leftElbow = CFrame.Angles(math.rad(58), 0, math.rad(8)),
 			leftWrist = CFrame.Angles(0, math.rad(-3), math.rad(-5)),
 			waist = CFrame.Angles(math.rad(-2), 0, 0),
 			neck = CFrame.Angles(math.rad(1), 0, 0),
@@ -274,34 +313,60 @@ Profiles.Spear = {
 
 Profiles.Katana = {
 	profileName = "Katana",
-	timings = { windup = 0.09, strike = 0.2, finish = 0.46 },
+	timings = { windup = 0.18, strike = 0.42, finish = 0.72 },
 	stance = {
-		rightShoulder = CFrame.Angles(math.rad(-18), math.rad(-8), math.rad(20)),
-		rightElbow = CFrame.Angles(math.rad(-48), 0, math.rad(-10)),
-		rightWrist = CFrame.Angles(math.rad(2), math.rad(6), math.rad(8)),
-		leftShoulder = CFrame.Angles(math.rad(-10), math.rad(6), math.rad(-12)),
-		leftElbow = CFrame.Angles(math.rad(-24), 0, math.rad(6)),
-		waist = CFrame.Angles(0, math.rad(-6), math.rad(-1)),
-		neck = CFrame.Angles(0, math.rad(4), 0),
+		-- Positive elbow flexion keeps both forearms in front of the R15 torso.
+		-- Negative flexion made the recovered guard fold behind the character.
+		rightShoulder = CFrame.Angles(math.rad(16), math.rad(-6), math.rad(15)),
+		rightElbow = CFrame.Angles(math.rad(30), 0, math.rad(-7)),
+		rightWrist = CFrame.Angles(math.rad(1), math.rad(3), math.rad(3)),
+		leftShoulder = CFrame.Angles(math.rad(30), math.rad(6), math.rad(-12)),
+		leftElbow = CFrame.Angles(math.rad(42), 0, math.rad(6)),
+		leftWrist = CFrame.Angles(0, math.rad(-2), math.rad(-2)),
+		waist = CFrame.Angles(math.rad(-1), math.rad(-6), math.rad(-1)),
+		neck = CFrame.Angles(math.rad(1), math.rad(3), 0),
 	},
 	windup = {
-		rightShoulder = CFrame.Angles(math.rad(-58), math.rad(26), math.rad(68)),
-		rightElbow = CFrame.Angles(math.rad(-72), math.rad(-2), math.rad(-18)),
-		rightWrist = CFrame.Angles(math.rad(6), math.rad(12), math.rad(20)),
-		leftShoulder = CFrame.Angles(math.rad(-20), math.rad(-8), math.rad(-24)),
-		leftElbow = CFrame.Angles(math.rad(-34), 0, math.rad(9)),
-		waist = CFrame.new(0, -0.02, 0.05) * CFrame.Angles(math.rad(1), math.rad(-25), math.rad(-4)),
-		neck = CFrame.Angles(0, math.rad(9), 0),
+		root = CFrame.new(-0.03, -0.01, 0.05) * CFrame.Angles(math.rad(1), math.rad(-16), math.rad(-2)),
+		rightShoulder = CFrame.Angles(math.rad(-54), math.rad(16), math.rad(48)),
+		rightElbow = CFrame.Angles(math.rad(-58), math.rad(-2), math.rad(-12)),
+		rightWrist = CFrame.Angles(math.rad(4), math.rad(7), math.rad(8)),
+		leftShoulder = CFrame.Angles(math.rad(-13), math.rad(8), math.rad(-16)),
+		leftElbow = CFrame.Angles(math.rad(-48), 0, math.rad(7)),
+		leftWrist = CFrame.Angles(math.rad(1), math.rad(-2), math.rad(-3)),
+		waist = CFrame.new(0, -0.01, 0.04) * CFrame.Angles(math.rad(1), math.rad(-23), math.rad(-3)),
+		neck = CFrame.Angles(math.rad(-1), math.rad(10), 0),
+		rightHip = CFrame.Angles(math.rad(-4), 0, math.rad(3)),
+		leftHip = CFrame.Angles(math.rad(4), 0, math.rad(-3)),
+		rightKnee = CFrame.Angles(math.rad(6), 0, 0),
 	},
 	strike = {
-		rightShoulder = CFrame.Angles(math.rad(55), math.rad(-15), math.rad(-30)),
-		rightElbow = CFrame.Angles(math.rad(8), 0, math.rad(-5)),
-		rightWrist = CFrame.Angles(math.rad(-180), math.rad(-135), math.rad(90)),
-		leftShoulder = CFrame.Angles(math.rad(34), math.rad(7), math.rad(20)),
-		leftElbow = CFrame.Angles(math.rad(-22), 0, math.rad(6)),
-		leftWrist = CFrame.Angles(math.rad(-18), 0, math.rad(-6)),
-		waist = CFrame.new(0, 0, -0.14) * CFrame.Angles(math.rad(-6), math.rad(28), math.rad(5)),
-		neck = CFrame.Angles(0, math.rad(-12), 0),
+		root = CFrame.new(0.07, -0.01, -0.2) * CFrame.Angles(math.rad(-6), math.rad(26), math.rad(5)),
+		rightShoulder = CFrame.Angles(math.rad(40), math.rad(-20), math.rad(-38)),
+		rightElbow = CFrame.Angles(math.rad(-4), 0, math.rad(-4)),
+		rightWrist = CFrame.Angles(math.rad(-7), math.rad(-5), math.rad(5)),
+		leftShoulder = CFrame.Angles(math.rad(5), math.rad(-3), math.rad(-7)),
+		leftElbow = CFrame.Angles(math.rad(-36), 0, math.rad(5)),
+		leftWrist = CFrame.Angles(math.rad(-2), math.rad(-2), math.rad(2)),
+		waist = CFrame.new(0, 0, -0.15) * CFrame.Angles(math.rad(-7), math.rad(31), math.rad(6)),
+		neck = CFrame.Angles(math.rad(4), math.rad(-14), 0),
+		rightHip = CFrame.Angles(math.rad(7), 0, math.rad(3)),
+		leftHip = CFrame.Angles(math.rad(-5), 0, math.rad(-3)),
+		leftKnee = CFrame.Angles(math.rad(6), 0, 0),
+	},
+	followThrough = {
+		root = CFrame.new(0.08, -0.01, -0.22) * CFrame.Angles(math.rad(-7), math.rad(33), math.rad(6)),
+		rightShoulder = CFrame.Angles(math.rad(52), math.rad(-25), math.rad(-50)),
+		rightElbow = CFrame.Angles(math.rad(10), 0, math.rad(-6)),
+		rightWrist = CFrame.Angles(math.rad(-11), math.rad(-8), math.rad(8)),
+		leftShoulder = CFrame.Angles(math.rad(8), math.rad(-4), math.rad(-9)),
+		leftElbow = CFrame.Angles(math.rad(-30), 0, math.rad(4)),
+		leftWrist = CFrame.Angles(math.rad(-3), math.rad(-2), math.rad(2)),
+		waist = CFrame.new(0, 0, -0.17) * CFrame.Angles(math.rad(-8), math.rad(38), math.rad(7)),
+		neck = CFrame.Angles(math.rad(5), math.rad(-16), 0),
+		rightHip = CFrame.Angles(math.rad(8), 0, math.rad(3)),
+		leftHip = CFrame.Angles(math.rad(-6), 0, math.rad(-3)),
+		leftKnee = CFrame.Angles(math.rad(7), 0, 0),
 	},
 }
 
@@ -435,14 +500,14 @@ local AnimationTuning = {
 	Katana = {
 		stanceWeight = 0.58,
 		movingStanceWeight = 0.3,
-		bodyWeight = 0.98,
-		rootReach = 0.13,
-		followStrength = 1.12,
-		followDuration = 0.065,
-		impactHold = 0.022,
-		attackStrength = 0.93,
-		coreAttackStrength = 0.56,
-		lowerAttackStrength = 0.42,
+		bodyWeight = 1.06,
+		rootReach = 0.18,
+		followStrength = 0.88,
+		followDuration = 0.12,
+		impactHold = 0.018,
+		attackStrength = 0.96,
+		coreAttackStrength = 0.72,
+		lowerAttackStrength = 0.54,
 	},
 	Gauntlet = {
 		stanceWeight = 0.72,
@@ -695,55 +760,97 @@ local ComboVariants = {
 	},
 	Katana = {
 		[2] = {
-			timings = { windup = 0.08, strike = 0.18, finish = 0.42 },
+			timings = { windup = 0.17, strike = 0.4, finish = 0.69 },
 			windup = {
-				root = CFrame.new(0.05, 0, 0.04) * CFrame.Angles(0, math.rad(26), math.rad(4)),
-				rightShoulder = CFrame.Angles(math.rad(-30), math.rad(-32), math.rad(-44)),
-				rightElbow = CFrame.Angles(math.rad(-52), math.rad(2), math.rad(12)),
-				rightWrist = CFrame.Angles(0, math.rad(-10), math.rad(-15)),
-				leftShoulder = CFrame.Angles(math.rad(-12), math.rad(8), math.rad(17)),
-				leftElbow = CFrame.Angles(math.rad(-28), 0, math.rad(-7)),
-				waist = CFrame.Angles(0, math.rad(25), math.rad(4)),
-				neck = CFrame.Angles(0, math.rad(-12), 0),
+				root = CFrame.new(0.04, -0.01, 0.05) * CFrame.Angles(math.rad(1), math.rad(21), math.rad(3)),
+				rightShoulder = CFrame.Angles(math.rad(-30), math.rad(-22), math.rad(-38)),
+				rightElbow = CFrame.Angles(math.rad(-50), math.rad(2), math.rad(9)),
+				rightWrist = CFrame.Angles(math.rad(2), math.rad(-7), math.rad(-9)),
+				leftShoulder = CFrame.Angles(math.rad(-8), math.rad(5), math.rad(-10)),
+				leftElbow = CFrame.Angles(math.rad(-44), 0, math.rad(6)),
+				leftWrist = CFrame.Angles(math.rad(1), math.rad(-2), math.rad(-2)),
+				waist = CFrame.new(0, -0.01, 0.03) * CFrame.Angles(math.rad(1), math.rad(25), math.rad(4)),
+				neck = CFrame.Angles(math.rad(-1), math.rad(-12), 0),
+				rightHip = CFrame.Angles(math.rad(5), 0, math.rad(3)),
+				leftHip = CFrame.Angles(math.rad(-4), 0, math.rad(-3)),
+				leftKnee = CFrame.Angles(math.rad(6), 0, 0),
 			},
 			strike = {
-				root = CFrame.new(-0.07, 0, -0.15) * CFrame.Angles(math.rad(-4), math.rad(-37), math.rad(-6)),
-				rightShoulder = CFrame.Angles(math.rad(50), math.rad(30), math.rad(62)),
-				rightElbow = CFrame.Angles(math.rad(8), math.rad(-1), math.rad(9)),
-				rightWrist = CFrame.Angles(math.rad(-8), math.rad(9), math.rad(10)),
-				leftShoulder = CFrame.Angles(math.rad(10), math.rad(-6), math.rad(-13)),
-				leftElbow = CFrame.Angles(math.rad(-8), 0, math.rad(4)),
-				waist = CFrame.new(0, 0, -0.13) * CFrame.Angles(math.rad(-5), math.rad(-38), math.rad(-6)),
-				neck = CFrame.Angles(0, math.rad(16), 0),
+				root = CFrame.new(-0.08, -0.01, -0.19) * CFrame.Angles(math.rad(-6), math.rad(-30), math.rad(-5)),
+				rightShoulder = CFrame.Angles(math.rad(38), math.rad(23), math.rad(45)),
+				rightElbow = CFrame.Angles(math.rad(4), math.rad(-1), math.rad(6)),
+				rightWrist = CFrame.Angles(math.rad(-7), math.rad(6), math.rad(7)),
+				leftShoulder = CFrame.Angles(math.rad(-4), math.rad(3), math.rad(7)),
+				leftElbow = CFrame.Angles(math.rad(-34), 0, math.rad(5)),
+				leftWrist = CFrame.Angles(math.rad(-2), math.rad(-2), math.rad(2)),
+				waist = CFrame.new(0, 0, -0.14) * CFrame.Angles(math.rad(-6), math.rad(-35), math.rad(-6)),
+				neck = CFrame.Angles(math.rad(4), math.rad(16), 0),
+				rightHip = CFrame.Angles(math.rad(-5), 0, math.rad(3)),
+				leftHip = CFrame.Angles(math.rad(7), 0, math.rad(-3)),
+				rightKnee = CFrame.Angles(math.rad(6), 0, 0),
+			},
+			followThrough = {
+				root = CFrame.new(-0.09, -0.01, -0.21) * CFrame.Angles(math.rad(-7), math.rad(-37), math.rad(-6)),
+				rightShoulder = CFrame.Angles(math.rad(48), math.rad(28), math.rad(56)),
+				rightElbow = CFrame.Angles(math.rad(10), 0, math.rad(8)),
+				rightWrist = CFrame.Angles(math.rad(-10), math.rad(9), math.rad(10)),
+				leftShoulder = CFrame.Angles(math.rad(-7), math.rad(4), math.rad(10)),
+				leftElbow = CFrame.Angles(math.rad(-28), 0, math.rad(4)),
+				leftWrist = CFrame.Angles(math.rad(-3), math.rad(-2), math.rad(2)),
+				waist = CFrame.new(0, 0, -0.16) * CFrame.Angles(math.rad(-7), math.rad(-42), math.rad(-7)),
+				neck = CFrame.Angles(math.rad(5), math.rad(18), 0),
+				rightHip = CFrame.Angles(math.rad(-6), 0, math.rad(3)),
+				leftHip = CFrame.Angles(math.rad(8), 0, math.rad(-3)),
+				rightKnee = CFrame.Angles(math.rad(7), 0, 0),
 			},
 		},
 		[3] = {
-			timings = { windup = 0.13, strike = 0.25, finish = 0.55 },
-			impactHold = 0.032,
+			timings = { windup = 0.26, strike = 0.58, finish = 0.94 },
+			impactHold = 0.03,
 			windup = {
-				root = CFrame.new(-0.03, -0.03, 0.08) * CFrame.Angles(math.rad(4), math.rad(-15), math.rad(-3)),
-				rightShoulder = CFrame.Angles(math.rad(-91), math.rad(5), math.rad(18)),
-				rightElbow = CFrame.Angles(math.rad(-58), 0, math.rad(-12)),
-				rightWrist = CFrame.Angles(math.rad(9), math.rad(3), math.rad(-7)),
-				leftShoulder = CFrame.Angles(math.rad(-36), math.rad(-8), math.rad(-20)),
-				leftElbow = CFrame.Angles(math.rad(-42), 0, math.rad(9)),
-				waist = CFrame.Angles(math.rad(4), math.rad(-15), math.rad(-3)),
-				neck = CFrame.Angles(math.rad(-4), math.rad(8), 0),
-				rightHip = CFrame.Angles(math.rad(-7), 0, math.rad(3)),
-				leftHip = CFrame.Angles(math.rad(6), 0, math.rad(-3)),
+				root = CFrame.new(-0.02, -0.05, 0.08) * CFrame.Angles(math.rad(4), math.rad(-8), math.rad(-2)),
+				rightShoulder = CFrame.Angles(math.rad(-82), math.rad(4), math.rad(20)),
+				rightElbow = CFrame.Angles(math.rad(-58), 0, math.rad(-11)),
+				rightWrist = CFrame.Angles(math.rad(6), math.rad(2), math.rad(-4)),
+				leftShoulder = CFrame.Angles(math.rad(-18), math.rad(7), math.rad(-20)),
+				leftElbow = CFrame.Angles(math.rad(-50), 0, math.rad(8)),
+				leftWrist = CFrame.Angles(math.rad(2), math.rad(-2), math.rad(3)),
+				waist = CFrame.new(0, -0.02, 0.05) * CFrame.Angles(math.rad(5), math.rad(-10), math.rad(-2)),
+				neck = CFrame.Angles(math.rad(-4), math.rad(5), 0),
+				rightHip = CFrame.Angles(math.rad(-6), 0, math.rad(3)),
+				leftHip = CFrame.Angles(math.rad(-5), 0, math.rad(-3)),
+				rightKnee = CFrame.Angles(math.rad(9), 0, 0),
+				leftKnee = CFrame.Angles(math.rad(8), 0, 0),
 			},
 			strike = {
-				root = CFrame.new(0.04, -0.02, -0.25) * CFrame.Angles(math.rad(-9), math.rad(23), math.rad(5)),
-				rightShoulder = CFrame.Angles(math.rad(68), math.rad(-10), math.rad(-20)),
-				rightElbow = CFrame.Angles(math.rad(8), 0, math.rad(-4)),
-				rightWrist = CFrame.Angles(math.rad(-135), 0, math.rad(45)),
-				leftShoulder = CFrame.Angles(math.rad(52), math.rad(8), math.rad(18)),
-				leftElbow = CFrame.Angles(math.rad(-18), 0, math.rad(5)),
-				leftWrist = CFrame.Angles(math.rad(-20), 0, math.rad(-8)),
-				waist = CFrame.new(0, 0, -0.2) * CFrame.Angles(math.rad(-9), math.rad(24), math.rad(5)),
-				neck = CFrame.Angles(math.rad(6), math.rad(-12), 0),
-				rightHip = CFrame.Angles(math.rad(9), 0, math.rad(3)),
-				leftHip = CFrame.Angles(math.rad(-5), 0, math.rad(-3)),
+				root = CFrame.new(0.04, -0.02, -0.32) * CFrame.Angles(math.rad(-11), math.rad(14), math.rad(3)),
+				rightShoulder = CFrame.Angles(math.rad(58), math.rad(-8), math.rad(-22)),
+				rightElbow = CFrame.Angles(math.rad(4), 0, math.rad(-3)),
+				rightWrist = CFrame.Angles(math.rad(-10), math.rad(-2), math.rad(5)),
+				leftShoulder = CFrame.Angles(math.rad(7), math.rad(-3), math.rad(-7)),
+				leftElbow = CFrame.Angles(math.rad(-34), 0, math.rad(5)),
+				leftWrist = CFrame.Angles(math.rad(-3), math.rad(-2), math.rad(2)),
+				waist = CFrame.new(0, 0, -0.22) * CFrame.Angles(math.rad(-12), math.rad(16), math.rad(4)),
+				neck = CFrame.Angles(math.rad(7), math.rad(-8), 0),
+				rightHip = CFrame.Angles(math.rad(10), 0, math.rad(3)),
+				leftHip = CFrame.Angles(math.rad(8), 0, math.rad(-3)),
+				rightKnee = CFrame.Angles(math.rad(-3), 0, 0),
+				leftKnee = CFrame.Angles(math.rad(-2), 0, 0),
+			},
+			followThrough = {
+				root = CFrame.new(0.05, -0.02, -0.38) * CFrame.Angles(math.rad(-14), math.rad(19), math.rad(4)),
+				rightShoulder = CFrame.Angles(math.rad(72), math.rad(-12), math.rad(-30)),
+				rightElbow = CFrame.Angles(math.rad(12), 0, math.rad(-5)),
+				rightWrist = CFrame.Angles(math.rad(-14), math.rad(-4), math.rad(8)),
+				leftShoulder = CFrame.Angles(math.rad(10), math.rad(-4), math.rad(-9)),
+				leftElbow = CFrame.Angles(math.rad(-28), 0, math.rad(4)),
+				leftWrist = CFrame.Angles(math.rad(-4), math.rad(-2), math.rad(2)),
+				waist = CFrame.new(0, 0, -0.25) * CFrame.Angles(math.rad(-15), math.rad(21), math.rad(5)),
+				neck = CFrame.Angles(math.rad(8), math.rad(-10), 0),
+				rightHip = CFrame.Angles(math.rad(11), 0, math.rad(3)),
+				leftHip = CFrame.Angles(math.rad(9), 0, math.rad(-3)),
+				rightKnee = CFrame.Angles(math.rad(-4), 0, 0),
+				leftKnee = CFrame.Angles(math.rad(-3), 0, 0),
 			},
 		},
 	},
@@ -862,6 +969,7 @@ local ComboVariants = {
 local character
 local humanoid
 local rootPart
+local rigReady = false
 local joints = {}
 local basePose = {}
 local smoothedStance = {}
@@ -874,6 +982,8 @@ local lastAttackAt = -math.huge
 local activeAttackProfile = Profiles.BareHands
 local activeAttackMotion = Profiles.BareHands
 local activeComboStage = 1
+local activeAttackEntryPoses = {}
+local activeAttackEntryWeights = {}
 local bareTrailPlayed = false
 local combatReadyUntil = -math.huge
 local trackedWeaponGrip
@@ -942,14 +1052,31 @@ local function jointLabel(joint)
 	return joint.Parent and joint.Parent.Name or ""
 end
 
-local function findJoint(rig, names)
-	for _, wanted in ipairs(names) do
-		for _, descendant in ipairs(rig:GetDescendants()) do
-			if isAnimationJoint(descendant) and (descendant.Name == wanted or jointLabel(descendant) == wanted) then
-				return descendant
-			end
+local function findR15Joint(rig, spec)
+	for _, wanted in ipairs(spec.names) do
+		local namedJoint = rig:FindFirstChild(wanted, true)
+		if namedJoint and isAnimationJoint(namedJoint) then
+			return namedJoint
 		end
 	end
+
+	-- Upgraded avatar joints may be AnimationConstraints whose useful label is
+	-- the driven body part rather than the legacy Motor6D name.
+	for _, descendant in ipairs(rig:GetDescendants()) do
+		if isAnimationJoint(descendant) and jointLabel(descendant) == spec.drivenPart then
+			return descendant
+		end
+	end
+end
+
+local function missingR15Parts(rig)
+	local missing = {}
+	for _, partName in ipairs(R15_REQUIRED_PARTS) do
+		if not rig:FindFirstChild(partName) then
+			table.insert(missing, partName)
+		end
+	end
+	return missing
 end
 
 local function setJointPose(joint, animatedPose, offset, animationSuppression)
@@ -1080,6 +1207,7 @@ local function updateRiftwingTracks(glideBlend, horizontalSpeed)
 end
 
 local function restoreRig()
+	rigReady = false
 	if bowIKRig then
 		for _, control in ipairs(bowIKRig.controls or {}) do
 			if control.Parent then control:Destroy() end
@@ -1218,19 +1346,37 @@ local function bindCharacter(newCharacter)
 	if not humanoid or not rootPart then return end
 	task.wait(0.15)
 
-	remember("rightShoulder", findJoint(newCharacter, { "RightShoulder", "Right Shoulder", "RightUpperArm", "Right Arm" }))
-	remember("leftShoulder", findJoint(newCharacter, { "LeftShoulder", "Left Shoulder", "LeftUpperArm", "Left Arm" }))
-	remember("rightElbow", findJoint(newCharacter, { "RightElbow", "Right Elbow", "RightLowerArm" }))
-	remember("leftElbow", findJoint(newCharacter, { "LeftElbow", "Left Elbow", "LeftLowerArm" }))
-	remember("rightWrist", findJoint(newCharacter, { "RightWrist", "Right Wrist", "RightHand" }))
-	remember("leftWrist", findJoint(newCharacter, { "LeftWrist", "Left Wrist", "LeftHand" }))
-	remember("root", findJoint(newCharacter, { "Root", "RootJoint" }))
-	remember("waist", findJoint(newCharacter, { "Waist" }))
-	remember("rightHip", findJoint(newCharacter, { "RightHip", "Right Hip", "RightUpperLeg", "Right Leg" }))
-	remember("leftHip", findJoint(newCharacter, { "LeftHip", "Left Hip", "LeftUpperLeg", "Left Leg" }))
-	remember("rightKnee", findJoint(newCharacter, { "RightKnee", "Right Knee", "RightLowerLeg" }))
-	remember("leftKnee", findJoint(newCharacter, { "LeftKnee", "Left Knee", "LeftLowerLeg" }))
-	remember("neck", findJoint(newCharacter, { "Neck", "Head" }))
+	local missingParts = missingR15Parts(newCharacter)
+	if humanoid.RigType ~= Enum.HumanoidRigType.R15 or #missingParts > 0 then
+		newCharacter:SetAttribute("IWCombatRig", "Unsupported")
+		warn(string.format(
+			"[CombatAnimation] %s is not a complete R15 avatar. Set Avatar Settings > Avatar Type to R15. Missing: %s",
+			newCharacter.Name,
+			#missingParts > 0 and table.concat(missingParts, ", ") or "R15 rig type"
+		))
+		return
+	end
+
+	local missingJoints = {}
+	for _, spec in ipairs(R15_JOINT_SPECS) do
+		local joint = findR15Joint(newCharacter, spec)
+		remember(spec.key, joint)
+		if not joint then
+			table.insert(missingJoints, spec.names[1])
+		end
+	end
+	if #missingJoints > 0 then
+		newCharacter:SetAttribute("IWCombatRig", "IncompleteR15")
+		warn(string.format(
+			"[CombatAnimation] %s has an incomplete R15 joint hierarchy. Missing: %s",
+			newCharacter.Name,
+			table.concat(missingJoints, ", ")
+		))
+		return
+	end
+
+	rigReady = true
+	newCharacter:SetAttribute("IWCombatRig", "R15")
 
 	walkPhase = 0
 	moveBlend = 0
@@ -1241,6 +1387,8 @@ local function bindCharacter(newCharacter)
 	activeAttackProfile = currentProfile()
 	activeAttackMotion = activeAttackProfile
 	activeComboStage = 1
+	activeAttackEntryPoses = {}
+	activeAttackEntryWeights = {}
 	bareTrailPlayed = false
 	combatReadyUntil = -math.huge
 	riftwingBlend = 0
@@ -1295,6 +1443,19 @@ local function easeOutCubic(value)
 	return 1 - (1 - value) ^ 3
 end
 
+local function easeInOutCubic(value)
+	value = math.clamp(value, 0, 1)
+	if value < 0.5 then
+		return 4 * value ^ 3
+	end
+	return 1 - ((-2 * value + 2) ^ 3) / 2
+end
+
+local function easeInOutSine(value)
+	value = math.clamp(value, 0, 1)
+	return -(math.cos(math.pi * value) - 1) / 2
+end
+
 local function bodyAttackKeyframe(profileName, comboStage, name, phase)
 	local side = comboStage == 2 and -1 or 1
 	local finisher = comboStage == 3
@@ -1341,7 +1502,7 @@ local function attackFollowThroughOffset(profileName, comboStage, name)
 	return IDENTITY
 end
 
-local function attackOffset(profile, profileName, comboStage, name, elapsed)
+local function attackOffset(profile, profileName, comboStage, name, elapsed, entryPose, entryWeight)
 	local timings = profile.timings
 	local tuning = AnimationTuning[profileName] or AnimationTuning.BareHands
 	if elapsed < 0 or elapsed >= timings.finish then
@@ -1358,9 +1519,16 @@ local function attackOffset(profile, profileName, comboStage, name, elapsed)
 	local impactHold = profile.impactHold or tuning.impactHold or (comboStage == 3 and 0.06 or 0.035)
 	if elapsed < timings.windup then
 		local alpha = smooth(elapsed / timings.windup)
-		return IDENTITY:Lerp(windup, alpha), alpha
+		local startingPose = entryPose or IDENTITY
+		local startingWeight = math.clamp(entryWeight or 0, 0, 1)
+		return startingPose:Lerp(windup, alpha), startingWeight + (1 - startingWeight) * alpha
 	elseif elapsed < timings.strike then
-		local alpha = easeOutCubic((elapsed - timings.windup) / (timings.strike - timings.windup))
+		-- Katana cuts use a lower-acceleration arc so the hand and blade remain
+		-- readable together even when a client drops frames during the strike.
+		local strikeProgress = (elapsed - timings.windup) / (timings.strike - timings.windup)
+		local alpha = profileName == "Katana"
+			and easeInOutSine(strikeProgress)
+			or easeInOutCubic(strikeProgress)
 		return windup:Lerp(strike, alpha), 1
 	elseif elapsed < timings.strike + impactHold then
 		return strike, 1
@@ -1378,6 +1546,32 @@ local function attackOffset(profile, profileName, comboStage, name, elapsed)
 		local alpha = smooth((elapsed - followEnd) / recoveryDuration)
 		return followThrough:Lerp(IDENTITY, alpha), 1 - alpha
 	end
+end
+
+local function captureAttackHandoff(now)
+	local poses = {}
+	local weights = {}
+	local elapsed = now - attackStartedAt
+	if elapsed < 0 or elapsed >= activeAttackMotion.timings.finish then
+		return poses, weights
+	end
+
+	for _, spec in ipairs(R15_JOINT_SPECS) do
+		local pose, weight = attackOffset(
+			activeAttackMotion,
+			activeAttackProfile.profileName,
+			activeComboStage,
+			spec.key,
+			elapsed,
+			activeAttackEntryPoses[spec.key],
+			activeAttackEntryWeights[spec.key]
+		)
+		if weight > ATTACK_HANDOFF_EPSILON then
+			poses[spec.key] = pose
+			weights[spec.key] = weight
+		end
+	end
+	return poses, weights
 end
 
 local function riftwingSecondaryOffset(name, cycle, glideBlend)
@@ -1427,10 +1621,13 @@ local function beginAttack(comboStage, chargeAlpha)
 	local now = os.clock()
 	local _, normalizedStage = CombatConfig.GetStage(comboStage)
 	if now - lastAttackAt < 0.16 and normalizedStage == activeComboStage then return end
+	local entryPoses, entryWeights = captureAttackHandoff(now)
 	lastAttackAt = now
 	activeAttackProfile = currentProfile()
 	activeComboStage = normalizedStage
 	activeAttackMotion = attackMotion(activeAttackProfile, activeComboStage)
+	activeAttackEntryPoses = entryPoses
+	activeAttackEntryWeights = entryWeights
 	attackStartedAt = now
 	if activeAttackProfile.profileName == "Bow" then
 		attackStartedAt -= activeAttackMotion.timings.windup * math.clamp(tonumber(chargeAlpha) or 0, 0, 1)
@@ -1447,6 +1644,7 @@ end
 RunService.PreSimulation:Connect(function(deltaTime)
 	if not character or not character.Parent or not humanoid or humanoid.Health <= 0 then return end
 	if not rootPart or not rootPart.Parent then return end
+	if not rigReady then return end
 
 	local profile = currentProfile()
 	local equipped = profile ~= Profiles.BareHands
@@ -1597,7 +1795,9 @@ RunService.PreSimulation:Connect(function(deltaTime)
 				activeAttackProfile.profileName,
 				activeComboStage,
 				name,
-				attackElapsed
+				attackElapsed,
+				activeAttackEntryPoses[name],
+				activeAttackEntryWeights[name]
 			)
 			local isUpperBody = name == "rightShoulder" or name == "leftShoulder"
 				or name == "rightElbow" or name == "leftElbow"

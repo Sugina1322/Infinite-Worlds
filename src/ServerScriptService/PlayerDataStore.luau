@@ -6,9 +6,14 @@ local SettingsConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitFor
 local PlayerDataStore = {}
 local STORE_NAME = "InfiniteWorldsRNG_PlayerData_v2"
 local STORE_VERSION = 7
+-- Keep ordinary Studio acceptance tests isolated from production data and API-access noise.
+-- Set this to true only for a deliberate persistence test with Studio API access enabled.
+local STUDIO_DATASTORE_ENABLED = false
 local store = DataStoreService:GetDataStore(STORE_NAME)
 local memoryFallback = {}
+local loadedSafely = {}
 local warnedUnavailable = false
+local announcedStudioFallback = false
 
 local function deepCopy(value)
 	if type(value) ~= "table" then
@@ -56,14 +61,33 @@ local function warnUnavailable(message)
 	warn("[PlayerDataStore] Persistent storage unavailable; this server will use a session fallback. " .. tostring(message))
 end
 
+local function useStudioFallback()
+	return RunService:IsStudio() and not STUDIO_DATASTORE_ENABLED
+end
+
+local function announceStudioFallback()
+	if announcedStudioFallback then return end
+	announcedStudioFallback = true
+	print("[PlayerDataStore] Studio playtest is using session-only data.")
+end
+
 function PlayerDataStore.Load(userId)
 	local key = keyFor(userId)
+	loadedSafely[key] = false
+	if useStudioFallback() then
+		announceStudioFallback()
+		local data = memoryFallback[key] or defaultData()
+		memoryFallback[key] = deepCopy(data)
+		return deepCopy(data), false
+	end
+
 	local lastError
 	for attempt = 1, attempts() do
 		local ok, result = pcall(function()
 			return store:GetAsync(key)
 		end)
 		if ok then
+			loadedSafely[key] = true
 			if type(result) == "table" then
 				memoryFallback[key] = deepCopy(result)
 				return result, true
@@ -87,12 +111,20 @@ function PlayerDataStore.Save(userId, data)
 	local payload = deepCopy(data)
 	payload.version = STORE_VERSION
 	memoryFallback[key] = deepCopy(payload)
+	if useStudioFallback() then
+		return false
+	end
+	-- A failed load must never replace an existing cross-world profile with defaults.
+	if not loadedSafely[key] then return false end
 
 	local lastError
 	for attempt = 1, attempts() do
 		local ok, result = pcall(function()
-			return store:UpdateAsync(key, function()
-				return payload
+			return store:UpdateAsync(key, function(previous)
+				-- World I does not own other worlds' progress fields.
+				local merged = type(previous) == "table" and deepCopy(previous) or {}
+				for field, value in pairs(payload) do merged[field] = value end
+				return merged
 			end)
 		end)
 		if ok then

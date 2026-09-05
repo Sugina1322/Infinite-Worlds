@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -13,13 +14,10 @@ local WorldProgressUpdated = remotes:WaitForChild("WorldProgressUpdated")
 
 local COLORS = {
 	ink = Color3.fromRGB(11, 12, 11),
-	raisedInk = Color3.fromRGB(24, 24, 20),
-	bronze = Color3.fromRGB(151, 105, 50),
 	gold = Color3.fromRGB(224, 180, 91),
-	ivory = Color3.fromRGB(238, 226, 203),
-	muted = Color3.fromRGB(168, 153, 127),
+	ivory = Color3.fromRGB(250, 247, 238),
+	muted = Color3.fromRGB(207, 203, 192),
 	jade = Color3.fromRGB(86, 166, 123),
-	red = Color3.fromRGB(154, 48, 39),
 }
 
 local RARITY_COLORS = {
@@ -43,77 +41,40 @@ gui.DisplayOrder = 76
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
-local panel = Instance.new("CanvasGroup")
+local panel = Instance.new("Frame")
 panel.Name = "ChroniclePanel"
 panel.AnchorPoint = Vector2.new(0.5, 1)
 panel.BackgroundColor3 = COLORS.ink
 panel.BackgroundTransparency = 1
 panel.BorderSizePixel = 0
 panel.ClipsDescendants = true
-panel.GroupTransparency = 1
 panel.Visible = false
 panel.Parent = gui
 
-local panelCorner = Instance.new("UICorner")
-panelCorner.CornerRadius = UDim.new(0, 4)
-panelCorner.Parent = panel
+local opacity = Instance.new("NumberValue")
+opacity.Name = "DialogueOpacity"
+opacity.Value = 1
+opacity.Parent = panel
 
-local panelStroke = Instance.new("UIStroke")
-panelStroke.Name = "CarvedBorder"
-panelStroke.Color = COLORS.bronze
-panelStroke.Transparency = 0.12
-panelStroke.Thickness = 1.5
-panelStroke.LineJoinMode = Enum.LineJoinMode.Miter
-panelStroke.Parent = panel
+local subtitleFade = Instance.new("Frame")
+subtitleFade.Name = "SubtitleFade"
+subtitleFade.Size = UDim2.fromScale(1, 1)
+subtitleFade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+subtitleFade.BorderSizePixel = 0
+subtitleFade.Active = false
+subtitleFade.ZIndex = 0
+subtitleFade.Parent = panel
 
-local washBackground = Instance.new("Frame")
-washBackground.Name = "InkWash"
-washBackground.Size = UDim2.fromScale(1, 1)
-washBackground.BackgroundColor3 = COLORS.ink
-washBackground.BackgroundTransparency = 0.05
-washBackground.BorderSizePixel = 0
-washBackground.ZIndex = 0
-washBackground.Parent = panel
-
-local washCorner = Instance.new("UICorner")
-washCorner.CornerRadius = UDim.new(0, 4)
-washCorner.Parent = washBackground
-
-local wash = Instance.new("UIGradient")
-wash.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(9, 10, 9)),
-	ColorSequenceKeypoint.new(0.58, COLORS.raisedInk),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 22, 18)),
+local fadeGradient = Instance.new("UIGradient")
+fadeGradient.Rotation = 90
+fadeGradient.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.2, 0.55),
+	NumberSequenceKeypoint.new(0.4, 0.32),
+	NumberSequenceKeypoint.new(0.68, 0.32),
+	NumberSequenceKeypoint.new(1, 1),
 })
-wash.Rotation = 5
-wash.Parent = washBackground
-
-local accent = Instance.new("Frame")
-accent.Name = "MemoryAccent"
-accent.Position = UDim2.fromOffset(0, 0)
-accent.Size = UDim2.new(0, 5, 1, 0)
-accent.BackgroundColor3 = COLORS.jade
-accent.BorderSizePixel = 0
-accent.Parent = panel
-
-local topRule = Instance.new("Frame")
-topRule.Name = "TopRule"
-topRule.Position = UDim2.fromOffset(22, 31)
-topRule.Size = UDim2.new(1, -44, 0, 1)
-topRule.BackgroundColor3 = COLORS.bronze
-topRule.BackgroundTransparency = 0.38
-topRule.BorderSizePixel = 0
-topRule.Parent = panel
-
-local seal = Instance.new("Frame")
-seal.Name = "Seal"
-seal.AnchorPoint = Vector2.new(0.5, 0.5)
-seal.Position = UDim2.new(1, -19, 0, 18)
-seal.Size = UDim2.fromOffset(11, 11)
-seal.Rotation = 45
-seal.BackgroundColor3 = COLORS.red
-seal.BorderSizePixel = 0
-seal.Parent = panel
+fadeGradient.Parent = subtitleFade
 
 local function makeLabel(name, position, size, font, textSize, color)
 	local object = Instance.new("TextLabel")
@@ -125,9 +86,12 @@ local function makeLabel(name, position, size, font, textSize, color)
 	object.Font = font
 	object.Text = ""
 	object.TextColor3 = color
+	object.TextStrokeColor3 = COLORS.ink
+	object.TextStrokeTransparency = 0.78
 	object.TextSize = textSize
 	object.TextXAlignment = Enum.TextXAlignment.Left
 	object.TextYAlignment = Enum.TextYAlignment.Center
+	object.ZIndex = 2
 	object.Parent = panel
 	return object
 end
@@ -137,7 +101,7 @@ local speakerLabel = makeLabel(
 	UDim2.fromOffset(22, 7),
 	UDim2.new(0.5, -22, 0, 18),
 	Enum.Font.GothamBold,
-	11,
+	12,
 	COLORS.jade
 )
 
@@ -146,52 +110,79 @@ local categoryLabel = makeLabel(
 	UDim2.new(0.5, 0, 0, 7),
 	UDim2.new(0.5, -28, 0, 18),
 	Enum.Font.GothamBold,
-	10,
-	COLORS.bronze
+	11,
+	COLORS.gold
 )
 categoryLabel.TextXAlignment = Enum.TextXAlignment.Right
+speakerLabel.TextTruncate = Enum.TextTruncate.AtEnd
+categoryLabel.TextTruncate = Enum.TextTruncate.AtEnd
 
 local titleLabel = makeLabel(
 	"Title",
 	UDim2.fromOffset(22, 38),
 	UDim2.new(1, -44, 0, 29),
 	Enum.Font.Antique,
-	23,
+	22,
 	COLORS.ivory
 )
-titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+titleLabel.TextWrapped = true
+titleLabel.TextXAlignment = Enum.TextXAlignment.Center
+titleLabel.TextStrokeTransparency = 1
 
 local bodyLabel = makeLabel(
 	"Story",
 	UDim2.fromOffset(22, 70),
 	UDim2.new(1, -44, 0, 61),
 	Enum.Font.GothamMedium,
-	15,
-	COLORS.muted
+	20,
+	COLORS.ivory
 )
 bodyLabel.TextWrapped = true
+bodyLabel.TextXAlignment = Enum.TextXAlignment.Center
 bodyLabel.TextYAlignment = Enum.TextYAlignment.Top
+bodyLabel.LineHeight = 1.12
+bodyLabel.TextStrokeTransparency = 1
+
+local function addTextShadow(label)
+	local shadow = label:Clone()
+	shadow.Name = label.Name .. "Shadow"
+	shadow.TextColor3 = Color3.fromRGB(0, 0, 0)
+	shadow.TextTransparency = 0.25
+	shadow.TextStrokeTransparency = 0.85
+	shadow.ZIndex = 1
+	shadow:SetAttribute("IWKeepTextSize", true)
+	shadow.Parent = panel
+	local function syncPosition()
+		shadow.Position = label.Position + UDim2.fromOffset(1, 2)
+	end
+	syncPosition()
+	label:GetPropertyChangedSignal("Position"):Connect(syncPosition)
+	for _, property in { "Text", "Size", "TextSize", "MaxVisibleGraphemes" } do
+		label:GetPropertyChangedSignal(property):Connect(function()
+			shadow[property] = label[property]
+		end)
+	end
+end
+
+addTextShadow(titleLabel)
+addTextShadow(bodyLabel)
 
 local continueButton = Instance.new("TextButton")
 continueButton.Name = "ContinueButton"
 continueButton.AnchorPoint = Vector2.new(1, 1)
 continueButton.Position = UDim2.new(1, -19, 1, -11)
 continueButton.Size = UDim2.fromOffset(116, 27)
-continueButton.BackgroundColor3 = COLORS.raisedInk
-continueButton.BackgroundTransparency = 0.18
+continueButton.BackgroundTransparency = 1
 continueButton.BorderSizePixel = 0
 continueButton.AutoButtonColor = false
 continueButton.Font = Enum.Font.GothamBold
 continueButton.Text = "CONTINUE  >"
 continueButton.TextColor3 = COLORS.ivory
-continueButton.TextSize = 11
+continueButton.TextStrokeColor3 = COLORS.ink
+continueButton.TextStrokeTransparency = 0.78
+continueButton.TextSize = 12
+continueButton.ZIndex = 2
 continueButton.Parent = panel
-
-local continueStroke = Instance.new("UIStroke")
-continueStroke.Color = COLORS.bronze
-continueStroke.Transparency = 0.32
-continueStroke.Thickness = 1
-continueStroke.Parent = continueButton
 
 local dismissButton = Instance.new("TextButton")
 dismissButton.Name = "DismissButton"
@@ -204,7 +195,10 @@ dismissButton.AutoButtonColor = false
 dismissButton.Font = Enum.Font.GothamBold
 dismissButton.Text = "DISMISS"
 dismissButton.TextColor3 = COLORS.muted
-dismissButton.TextSize = 10
+dismissButton.TextStrokeColor3 = COLORS.ink
+dismissButton.TextStrokeTransparency = 0.78
+dismissButton.TextSize = 11
+dismissButton.ZIndex = 2
 dismissButton.TextXAlignment = Enum.TextXAlignment.Left
 dismissButton.Parent = panel
 
@@ -213,10 +207,28 @@ local pageLabel = makeLabel(
 	UDim2.new(0.5, -45, 1, -38),
 	UDim2.fromOffset(90, 24),
 	Enum.Font.GothamBold,
-	9,
-	COLORS.bronze
+	11,
+	COLORS.gold
 )
 pageLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+-- Fade native text directly; CanvasGroup can downsample lettering on lower graphics settings.
+local textOpacity = {}
+for _, object in panel:GetChildren() do
+	if object:IsA("TextLabel") or object:IsA("TextButton") then
+		textOpacity[object] = { text = object.TextTransparency, stroke = object.TextStrokeTransparency }
+	end
+end
+local function applyOpacity()
+	local amount = opacity.Value
+	subtitleFade.BackgroundTransparency = amount
+	for object, base in pairs(textOpacity) do
+		object.TextTransparency = base.text + (1 - base.text) * amount
+		object.TextStrokeTransparency = base.stroke + (1 - base.stroke) * amount
+	end
+end
+opacity.Changed:Connect(applyOpacity)
+applyOpacity()
 
 local shownPosition = UDim2.new(0.5, 0, 1, -108)
 local hiddenPosition = UDim2.new(0.5, 0, 1, -76)
@@ -235,28 +247,37 @@ local function applyResponsiveLayout()
 	local camera = Workspace.CurrentCamera
 	if not camera then return end
 	local viewport = camera.ViewportSize
-	local compact = viewport.X < 700 or viewport.Y < 500
-	if compact then
-		panel.Size = UDim2.new(1, -24, 0, 176)
-		shownPosition = UDim2.new(0.5, 0, 1, -88)
-		hiddenPosition = UDim2.new(0.5, 0, 1, -60)
-		titleLabel.TextSize = 19
-		bodyLabel.TextSize = 13
-		bodyLabel.Size = UDim2.new(1, -44, 0, 54)
-		continueButton.Size = UDim2.fromOffset(116, 36)
-		dismissButton.Size = UDim2.fromOffset(78, 36)
-	else
-		panel.Size = UDim2.fromOffset(math.min(780, viewport.X - 48), 176)
-		shownPosition = UDim2.new(0.5, 0, 1, -112)
-		hiddenPosition = UDim2.new(0.5, 0, 1, -80)
-		titleLabel.TextSize = 23
-		bodyLabel.TextSize = 15
-		bodyLabel.Size = UDim2.new(1, -44, 0, 61)
-		continueButton.Size = UDim2.fromOffset(116, 27)
-		dismissButton.Size = UDim2.fromOffset(72, 27)
-	end
+	local width = math.max(200, math.min(700, viewport.X - 40))
+	local titleBounds = TextService:GetTextSize(titleLabel.Text, titleLabel.TextSize, titleLabel.Font, Vector2.new(width, 10000))
+	local storyBounds = TextService:GetTextSize(bodyLabel.Text, bodyLabel.TextSize, bodyLabel.Font, Vector2.new(width, 10000))
+	local titleHeight = math.max(28, titleBounds.Y + 4)
+	local storyHeight = math.max(52, math.ceil(storyBounds.Y * bodyLabel.LineHeight) + 4)
+	local storyY = 40 + titleHeight + 10
+	local bottomInset = viewport.Y < 500 and 72 or 96
+	panel.Size = UDim2.new(1, 0, 0, storyY + storyHeight + 62)
+	shownPosition = UDim2.new(0.5, 0, 1, -bottomInset)
+	hiddenPosition = UDim2.new(0.5, 0, 1, -bottomInset + 24)
+	speakerLabel.Position = UDim2.new(0.5, -width / 2, 0, 18)
+	speakerLabel.Size = UDim2.fromOffset(width / 2 - 8, 18)
+	categoryLabel.Position = UDim2.new(0.5, 8, 0, 18)
+	categoryLabel.Size = UDim2.fromOffset(width / 2 - 8, 18)
+	titleLabel.Position = UDim2.new(0.5, -width / 2, 0, 40)
+	titleLabel.Size = UDim2.fromOffset(width, titleHeight)
+	bodyLabel.Position = UDim2.new(0.5, -width / 2, 0, storyY)
+	bodyLabel.Size = UDim2.fromOffset(width, storyHeight)
+	continueButton.Position = UDim2.new(0.5, width / 2, 1, -18)
+	continueButton.Size = UDim2.fromOffset(116, 40)
+	dismissButton.Position = UDim2.new(0.5, -width / 2, 1, -18)
+	dismissButton.Size = UDim2.fromOffset(78, 40)
+	pageLabel.Position = UDim2.new(0.5, -28, 1, -50)
+	pageLabel.Size = UDim2.fromOffset(56, 24)
 	panel.Position = panel.Visible and shownPosition or hiddenPosition
 end
+
+bodyLabel:GetPropertyChangedSignal("Text"):Connect(applyResponsiveLayout)
+titleLabel:GetPropertyChangedSignal("Text"):Connect(applyResponsiveLayout)
+bodyLabel:GetPropertyChangedSignal("TextSize"):Connect(applyResponsiveLayout)
+titleLabel:GetPropertyChangedSignal("TextSize"):Connect(applyResponsiveLayout)
 
 local function gameplayIsVisible()
 	if player:GetAttribute("IWGameplayStarted") ~= true then
@@ -343,9 +364,9 @@ local function closeCurrent()
 	typing = false
 	revealRequested = false
 	local tween = TweenService:Create(panel, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		GroupTransparency = 1,
 		Position = hiddenPosition,
 	})
+	TweenService:Create(opacity, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Value = 1 }):Play()
 	tween:Play()
 	tween.Completed:Wait()
 	panel.Visible = false
@@ -376,8 +397,6 @@ local function showEntry(entry)
 	activeEntry = entry
 	activeLine = 1
 	local rarityColor = entry.rarity and RARITY_COLORS[entry.rarity] or COLORS.jade
-	accent.BackgroundColor3 = rarityColor
-	panelStroke.Color = rarityColor
 	speakerLabel.TextColor3 = rarityColor
 	speakerLabel.Text = string.upper(entry.speaker)
 	categoryLabel.Text = string.upper(entry.category .. (entry.rarity and ("  /  " .. entry.rarity) or ""))
@@ -385,12 +404,12 @@ local function showEntry(entry)
 	bodyLabel.Text = ""
 	bodyLabel.MaxVisibleGraphemes = -1
 	panel.Position = hiddenPosition
-	panel.GroupTransparency = 1
+	opacity.Value = 1
 	panel.Visible = true
 	TweenService:Create(panel, TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-		GroupTransparency = 0,
 		Position = shownPosition,
 	}):Play()
+	TweenService:Create(opacity, TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Value = 0 }):Play()
 	task.delay(0.16, showLine)
 end
 
@@ -413,7 +432,7 @@ local function syncPresentation()
 	activeEntry = nil
 	activeLine = 1
 	panel.Visible = false
-	panel.GroupTransparency = 1
+	opacity.Value = 1
 	panel.Position = hiddenPosition
 end
 
@@ -447,13 +466,11 @@ end)
 
 continueButton.MouseEnter:Connect(function()
 	TweenService:Create(continueButton, TweenInfo.new(0.16), {
-		BackgroundColor3 = COLORS.bronze,
 		TextColor3 = Color3.fromRGB(255, 242, 213),
 	}):Play()
 end)
 continueButton.MouseLeave:Connect(function()
 	TweenService:Create(continueButton, TweenInfo.new(0.16), {
-		BackgroundColor3 = COLORS.raisedInk,
 		TextColor3 = COLORS.ivory,
 	}):Play()
 end)

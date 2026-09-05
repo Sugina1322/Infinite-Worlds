@@ -76,6 +76,16 @@ local ClickCameraPresets = {
 	),
 }
 
+local worldOne = workspace:FindFirstChild("World1_FracturedGrove")
+if worldOne and worldOne:GetAttribute("HasCustomChronicleSanctuary") then
+	CameraPresets.Default = CFrame.lookAt(Vector3.new(0, 18, 46), Vector3.new(0, 14, -3))
+	CameraPresets.Play = CFrame.lookAt(Vector3.new(0, 10, 20), Vector3.new(0, 7.5, -12.38))
+	CameraPresets.Inventory = CFrame.lookAt(Vector3.new(12, 8, 26), Vector3.new(0, 4, 14))
+	CameraPresets.Settings = CFrame.lookAt(Vector3.new(0, 30, 42), Vector3.new(0, 12, -3))
+	ClickCameraPresets.Inventory = CFrame.lookAt(Vector3.new(8, 6, 23), Vector3.new(0, 4, 14))
+	ClickCameraPresets.Settings = CameraPresets.Settings
+end
+
 local currentCameraTween = nil
 local activeUiTweens = {}
 local menuActive = true

@@ -14,6 +14,9 @@ New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 Push-Location $projectRoot
 try {
     & $rojo.Source build default.project.json --output $outputFile
+    if ($LASTEXITCODE -ne 0) {
+        throw "Rojo build failed with exit code $LASTEXITCODE."
+    }
 }
 finally {
     Pop-Location

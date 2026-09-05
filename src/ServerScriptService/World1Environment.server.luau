@@ -1,14 +1,16 @@
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
+local Forest = require(script.Parent:WaitForChild("World1Forest"))
+local HubLayout = require(script.Parent:WaitForChild("World1HubLayout"))
 
 local WORLD_NAME = "World1_FracturedGrove"
 local DECOR_NAME = "ModernRPGEnvironment"
 local GROUND_Y = 1.12
 
 local Palette = {
-	ground = Color3.fromRGB(69, 88, 72),
-	groundDark = Color3.fromRGB(53, 71, 59),
+	ground = Color3.fromRGB(104, 120, 70),
+	groundDark = Color3.fromRGB(79, 94, 57),
 	path = Color3.fromRGB(105, 108, 94),
 	pathLight = Color3.fromRGB(122, 120, 101),
 	stone = Color3.fromRGB(86, 91, 80),
@@ -21,7 +23,7 @@ local Palette = {
 	leafDark = Color3.fromRGB(42, 78, 54),
 	jade = Color3.fromRGB(89, 225, 166),
 	jadeSoft = Color3.fromRGB(111, 201, 158),
-	water = Color3.fromRGB(72, 158, 157),
+	water = Color3.fromRGB(47, 81, 69),
 	bronze = Color3.fromRGB(153, 112, 54),
 	gold = Color3.fromRGB(246, 194, 96),
 	warmLight = Color3.fromRGB(255, 211, 135),
@@ -286,15 +288,15 @@ local function createJadeBloom(parent, name, position, tint)
 end
 
 local function configureLighting()
-	Lighting.ClockTime = 14.35
-	Lighting.Brightness = 2.55
-	Lighting.Ambient = Color3.fromRGB(94, 106, 99)
-	Lighting.OutdoorAmbient = Color3.fromRGB(137, 150, 140)
+	Lighting.ClockTime = 15.1
+	Lighting.Brightness = 2.35
+	Lighting.Ambient = Color3.fromRGB(107, 112, 94)
+	Lighting.OutdoorAmbient = Color3.fromRGB(145, 153, 128)
 	Lighting.ColorShift_Top = Color3.fromRGB(255, 244, 220)
 	Lighting.ColorShift_Bottom = Color3.fromRGB(201, 220, 211)
 	Lighting.EnvironmentDiffuseScale = 0.72
 	Lighting.EnvironmentSpecularScale = 0.7
-	Lighting.ExposureCompensation = 0.12
+	Lighting.ExposureCompensation = 0.08
 	Lighting.GeographicLatitude = 28
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.55
@@ -316,10 +318,10 @@ local function configureLighting()
 			child:Destroy()
 		end
 	end
-	atmosphere.Density = 0.17
+	atmosphere.Density = 0.23
 	atmosphere.Offset = 0.12
-	atmosphere.Color = Color3.fromRGB(202, 222, 216)
-	atmosphere.Decay = Color3.fromRGB(124, 151, 142)
+	atmosphere.Color = Color3.fromRGB(212, 222, 195)
+	atmosphere.Decay = Color3.fromRGB(133, 151, 119)
 	atmosphere.Glare = 0.12
 	atmosphere.Haze = 0.75
 
@@ -336,7 +338,7 @@ local function configureLighting()
 	colorEffect.Brightness = 0.025
 	colorEffect.Contrast = 0.025
 	colorEffect.Saturation = 0.06
-	colorEffect.TintColor = Color3.fromRGB(244, 249, 235)
+	colorEffect.TintColor = Color3.fromRGB(255, 251, 237)
 
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
 	if not bloom then
@@ -345,7 +347,7 @@ local function configureLighting()
 		bloom.Parent = Lighting
 	end
 	bloom.Enabled = true
-	bloom.Intensity = 0.32
+	bloom.Intensity = 0.22
 	bloom.Size = 22
 	bloom.Threshold = 1.35
 
@@ -397,9 +399,9 @@ local function buildTerrainBackdrop(parent)
 		parent,
 		"ValleyUnderlay",
 		Vector3.new(520, 0.8, 560),
-		CFrame.new(10.6, 0.27, -145),
-		Palette.groundDark,
-		Enum.Material.Ground,
+		CFrame.new(10.6, 0.687, -145),
+		Palette.ground,
+		Enum.Material.LeafyGrass,
 		{ canCollide = true }
 	)
 
@@ -442,7 +444,7 @@ local function refreshExistingWorld(world)
 			if descendant:IsA("BasePart") then
 				if descendant.Name == "GroveFloor" then
 					descendant.Color = Palette.ground
-					descendant.Material = Enum.Material.Ground
+					descendant.Material = Enum.Material.LeafyGrass
 				elseif string.find(descendant.Name, "PathStone", 1, true) then
 					local number = tonumber(string.match(descendant.Name, "%d+")) or 0
 					descendant.Color = number % 2 == 0 and Palette.path or Palette.pathLight
@@ -534,9 +536,11 @@ local function configureWorldSpawn(world)
 	local raycastParameters = RaycastParams.new()
 	raycastParameters.FilterType = Enum.RaycastFilterType.Exclude
 	raycastParameters.FilterDescendantsInstances = { spawnLocation }
-	local hit = Workspace:Raycast(dais.Position + Vector3.new(0, 20, 0), Vector3.new(0, -40, 0), raycastParameters)
+	raycastParameters.RespectCanCollide = true
+	local spawnCenter = world:GetAttribute("ChronicleSpawnPosition") or dais.Position
+	local hit = Workspace:Raycast(spawnCenter + Vector3.new(0, 10, 0), Vector3.new(0, -30, 0), raycastParameters)
 	local surfaceY = hit and hit.Position.Y or dais.Position.Y + 0.4
-	local spawnPosition = Vector3.new(dais.Position.X, surfaceY + 0.55, dais.Position.Z)
+	local spawnPosition = Vector3.new(spawnCenter.X, surfaceY + 0.55, spawnCenter.Z)
 
 	spawnLocation.Size = Vector3.new(6, 1, 6)
 	spawnLocation.CFrame = CFrame.lookAt(spawnPosition, spawnPosition + Vector3.new(0, 0, -1))
@@ -663,8 +667,8 @@ local function buildEnvironment(world)
 			Vector3.new(data[3], 0.14, data[4]),
 			CFrame.new(data[1], GROUND_Y + 0.03, data[2]) * CFrame.Angles(0, math.rad(data[5]), 0),
 			Palette.water,
-			Enum.Material.Glass,
-			{ transparency = 0.34, reflectance = 0.04, castShadow = false }
+			Enum.Material.SmoothPlastic,
+			{ transparency = 0.12, reflectance = 0.05, castShadow = false }
 		)
 		if index % 2 == 0 then
 			createRockCluster(rocks, "CreekBank" .. index, Vector3.new(data[1] + 7, GROUND_Y, data[2]), 0.62, random)
@@ -702,7 +706,9 @@ local function buildEnvironment(world)
 		end
 	end
 
-	createArch(landmarks, "InitiateArch", Vector3.new(10.6, GROUND_Y, -8), 24, 11.5)
+	if not world:GetAttribute("HasCustomChronicleSanctuary") then
+		createArch(landmarks, "InitiateArch", Vector3.new(10.6, GROUND_Y, -8), 24, 11.5)
+	end
 	createArch(landmarks, "WardenGate", Vector3.new(10.6, GROUND_Y, -148), 34, 13.5)
 	createRuin(landmarks, "WesternScholarRuin", Vector3.new(-54, GROUND_Y, -145), 18, random)
 	createRuin(landmarks, "EasternWatchRuin", Vector3.new(76, GROUND_Y, -196), -24, random)
@@ -716,10 +722,10 @@ local function buildEnvironment(world)
 
 	world:SetAttribute("EnvironmentStyle", "SunlitJadeGrove")
 	world:SetAttribute("EnvironmentVersion", 1)
+	HubLayout.Apply(world, decor)
+	Forest.Build(world, decor)
 	return decor
 end
-
-configureLighting()
 
 local world = Workspace:WaitForChild(WORLD_NAME, 30)
 if not world then
@@ -727,6 +733,7 @@ if not world then
 	return
 end
 
+configureLighting()
 refreshExistingWorld(world)
-configureWorldSpawn(world)
 buildEnvironment(world)
+configureWorldSpawn(world)

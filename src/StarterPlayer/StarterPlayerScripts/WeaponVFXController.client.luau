@@ -33,6 +33,22 @@ local CONTACT_TIMING = {
 		trail = { 0.045, 0.045, 0.07 },
 		impact = { 0.12, 0.12, 0.17 },
 	},
+	Spear = {
+		trail = { 0.095, 0.075, 0.13 },
+		impact = { 0.23, 0.2, 0.28 },
+	},
+	Katana = {
+		trail = { 0.16, 0.15, 0.22 },
+		impact = { 0.4, 0.38, 0.56 },
+	},
+	Gauntlet = {
+		trail = { 0.085, 0.065, 0.13 },
+		impact = { 0.21, 0.17, 0.27 },
+	},
+	Bow = {
+		trail = { 0.09, 0.09, 0.19 },
+		impact = { 0.2, 0.21, 0.38 },
+	},
 }
 
 -- Visual-only textures isolated from free Creator Store VFX packs 101607431161792 and 135585147527367.
@@ -240,16 +256,17 @@ getWeaponVisual = function(character)
 	return container and container:FindFirstChild("WeaponVisual")
 end
 
-local function pulseEquippedWeapon(character, profile)
+local function pulseEquippedWeapon(character, profile, trailDuration)
 	local model = getWeaponVisual(character)
 	if not model then return end
 
 	local trail = model:FindFirstChild("WeaponTrail", true)
 	if trail and trail:IsA("Trail") then
-		local disableAt = os.clock() + math.max(profile.trailLifetime or 0.16, 0.12)
+		local activeDuration = math.max(trailDuration or profile.trailLifetime or 0.16, 0.12)
+		local disableAt = os.clock() + activeDuration
 		trail:SetAttribute("DisableAt", disableAt)
 		trail.Enabled = true
-		task.delay(math.max(profile.trailLifetime or 0.16, 0.12), function()
+		task.delay(activeDuration, function()
 			if trail.Parent and (trail:GetAttribute("DisableAt") or 0) <= os.clock() then
 				trail.Enabled = false
 			end
@@ -465,6 +482,7 @@ end
 local function createFinisherWave(character, profile)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
+	local restrainedCrystal = profile.style == "CrystalCrescent"
 
 	local holder = effectPart("ComboFinisher", workspace)
 	holder.CFrame = root.CFrame * CFrame.new(0, 0.45, -3)
@@ -484,7 +502,11 @@ local function createFinisherWave(character, profile)
 	ring.Speed = NumberRange.new(0)
 	ring.Rotation = NumberRange.new(0, 360)
 	ring.RotSpeed = NumberRange.new(-60, 60)
-	ring.Size = NumberSequence.new({
+	ring.Size = restrainedCrystal and NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.1),
+		NumberSequenceKeypoint.new(0.55, 3.8),
+		NumberSequenceKeypoint.new(1, 5.4),
+	}) or NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1.4),
 		NumberSequenceKeypoint.new(0.55, 5.8),
 		NumberSequenceKeypoint.new(1, 8.4),
@@ -495,7 +517,7 @@ local function createFinisherWave(character, profile)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	ring.Parent = attachment
-	ring:Emit(2)
+	ring:Emit(restrainedCrystal and 1 or 2)
 
 	local lines = Instance.new("ParticleEmitter")
 	lines.Name = "FinisherLines"
@@ -520,12 +542,14 @@ local function createFinisherWave(character, profile)
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	lines.Parent = attachment
-	lines:Emit(math.max(18, math.floor((profile.attackBurst or 18) * 1.25)))
+	lines:Emit(restrainedCrystal
+		and math.max(10, math.floor((profile.attackBurst or 18) * 0.7))
+		or math.max(18, math.floor((profile.attackBurst or 18) * 1.25)))
 
 	local light = Instance.new("PointLight")
 	light.Color = profile.primaryColor
-	light.Brightness = 5
-	light.Range = 13
+	light.Brightness = restrainedCrystal and 3 or 5
+	light.Range = restrainedCrystal and 9 or 13
 	light.Shadows = false
 	light.Parent = holder
 	TweenService:Create(light, TweenInfo.new(0.36, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
@@ -913,7 +937,11 @@ playWeaponAttack = function(actor, itemId, comboStage)
 	if not character or not humanoid or humanoid.Health <= 0 or not item then return end
 
 	local profile = item.vfx
-	pulseEquippedWeapon(character, profile)
+	local trailDuration = math.max(
+		profile.trailLifetime or 0.16,
+		contactDelay(item, comboStage, "impact") - contactDelay(item, comboStage, "trail") + 0.04
+	)
+	pulseEquippedWeapon(character, profile, trailDuration)
 
 	if profile.style == "HeavyArc" then
 		local reverse = comboStage == 2
@@ -944,33 +972,9 @@ playWeaponAttack = function(actor, itemId, comboStage)
 		end)
 		createBurst(character, profile, 0.55 + comboStage * 0.16)
 	elseif profile.style == "CrystalCrescent" then
-		local reverse = comboStage == 2
-		createSweep(character, profile, {
-			width = comboStage == 3 and 0.76 or 0.5,
-			radius = comboStage == 3 and 3.6 or 3,
-			height = comboStage == 3 and 1.35 or 1.05,
-			lift = comboStage == 3 and -0.48 or 0.72,
-			startAngle = reverse and 88 or -92,
-			endAngle = reverse and -74 or (comboStage == 3 and 92 or 72),
-			duration = comboStage == 3 and 0.24 or 0.18,
-			roll = reverse and -24 or (comboStage == 3 and 18 or 0),
-		})
-		task.delay(0.055, function()
-			createSweep(character, profile, {
-				width = comboStage == 3 and 0.36 or 0.22,
-				radius = comboStage == 3 and 3.15 or 2.55,
-				height = comboStage == 3 and 1.55 or 1.42,
-				lift = comboStage == 3 and 0.4 or -0.35,
-				startAngle = reverse and -82 or 78,
-				endAngle = reverse and 52 or (comboStage == 3 and -70 or -48),
-				duration = comboStage == 3 and 0.21 or 0.16,
-				roll = reverse and 18 or -12,
-				colorA = Color3.fromRGB(235, 252, 255),
-				colorB = profile.secondaryColor,
-				brightness = 0.55,
-			})
-		end)
-		createBurst(character, profile, 0.62 + comboStage * 0.18)
+		-- The equipped WeaponTrail is attached from hilt to tip, so its ribbon
+		-- follows the real blade instead of drawing a separate root-based arc.
+		-- Hit shards and the finisher are still emitted at confirmed contact.
 	else
 		if comboStage == 1 then
 			createPierce(character, profile)
@@ -990,7 +994,15 @@ playWeaponAttack = function(actor, itemId, comboStage)
 	end
 
 	if comboStage == 3 then
-		createFinisherWave(character, profile)
+		local contactWait = math.max(
+			0,
+			contactDelay(item, comboStage, "impact") - contactDelay(item, comboStage, "trail")
+		)
+		task.delay(contactWait, function()
+			if actor.Character == character and character.Parent then
+				createFinisherWave(character, profile)
+			end
+		end)
 	end
 end
 

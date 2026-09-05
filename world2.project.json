@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/rojo-rbx/rojo/master/schemas/project.json",
+  "name": "InfiniteWorldsRNG-World2-Travel",
+  "emitLegacyScripts": true,
+  "servePort": 34873,
+  "servePlaceIds": [119175518903136],
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "$ignoreUnknownInstances": true,
+      "Modules": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "WorldTravelConfig": { "$path": "src/ReplicatedStorage/Modules/WorldTravelConfig.luau" }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "CombatService": { "$path": "src/World2/ServerScriptService/CombatService.server.luau" },
+      "PlayerDataStore": { "$path": "src/ServerScriptService/PlayerDataStore.luau" },
+      "WorldTravelService": { "$path": "src/ServerScriptService/WorldTravelService.luau" },
+      "World2Arrival": { "$path": "src/World2/ServerScriptService/World2Arrival.server.luau" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "WorldTravelFeedback": { "$path": "src/World2/StarterPlayerScripts/WorldTravelFeedback.client.luau" }
+      }
+    }
+  }
+}

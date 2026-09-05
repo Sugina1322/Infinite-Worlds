@@ -26,6 +26,16 @@
       "$path": "src/ServerScriptService",
       "$ignoreUnknownInstances": true
     },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "$ignoreUnknownInstances": true,
+      "GroveForestAssets": {
+        "$path": "assets/world1/GroveForestAssets.rbxmx"
+      },
+      "EnemyRigs": {
+        "$path": "assets/world1/EnemyRigs.rbxmx"
+      }
+    },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$ignoreUnknownInstances": true,

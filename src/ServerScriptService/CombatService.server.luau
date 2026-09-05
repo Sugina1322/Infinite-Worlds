@@ -17,6 +17,10 @@ local ShopConfig = require(Modules:WaitForChild("ShopConfig"))
 local SettingsConfig = require(Modules:WaitForChild("SettingsConfig"))
 local CombatConfig = require(Modules:WaitForChild("CombatConfig"))
 local PlayerDataStore = require(script.Parent:WaitForChild("PlayerDataStore"))
+local WorldTravelService = require(script.Parent:WaitForChild("WorldTravelService"))
+local WorldTravelConfig = require(Modules:WaitForChild("WorldTravelConfig"))
+local EnemyRigFactory = require(script.Parent:WaitForChild("EnemyRigFactory"))
+local EnemyAnimationConfig = require(Modules:WaitForChild("EnemyAnimationConfig"))
 
 local AttackEnemy = Remotes:WaitForChild("AttackEnemy")
 local LootDropped = Remotes:WaitForChild("LootDropped")
@@ -124,9 +128,9 @@ local HIGH_RARITY = {
 	Secret = true,
 }
 local LUCK_PER_NPC_DEFEAT = 1
--- Testing only: every Studio player receives one temporary copy of every catalog item.
--- Set this to false when the full-catalog equipment pass is finished.
-local STUDIO_TEST_FULL_INVENTORY = true
+-- Testing only: opt in briefly when auditing the full equipment catalog.
+-- Normal Studio playtests must preserve the fresh-player tutorial inventory.
+local STUDIO_TEST_FULL_INVENTORY = false
 local STUDIO_TEST_ITEM_COUNT = 1
 local TUTORIAL_DISPLAY_STAGE = {
 	[TUTORIAL_STAGE.Chronicle] = 1,
@@ -405,6 +409,7 @@ local function resolveEnemyGroundY(position)
 	end
 	raycastParameters.FilterDescendantsInstances = exclusions
 	raycastParameters.IgnoreWater = true
+	raycastParameters.RespectCanCollide = true
 
 	local rayOriginY = math.max(position.Y + 64, 64)
 	local result = Workspace:Raycast(
@@ -419,219 +424,14 @@ local function createWorldlingModel(spawnCFrame, enemyId, campId)
 	local config = EnemyDatabase.Get(enemyId) or EnemyDatabase.Enemies.Worldling
 	local visual = config.visual or EnemyDatabase.Enemies.Worldling.visual
 	local visualScale = math.max(0.5, tonumber(visual.scale) or 1)
-
-	local model = Instance.new("Model")
-	model.Name = config.name or "Worldling"
-
+	local model = EnemyRigFactory.Create(config)
+	local root = model.PrimaryPart
+	local humanoid = model.Humanoid
+	local riftBlue = visual.coreColor
+	local riftWhite = visual.secondaryColor
 	local spawnLook = Vector3.new(spawnCFrame.LookVector.X, 0, spawnCFrame.LookVector.Z)
-	if spawnLook.Magnitude < 0.01 then
-		spawnLook = Vector3.new(0, 0, -1)
-	else
-		spawnLook = spawnLook.Unit
-	end
-	local basePosition = spawnCFrame.Position + Vector3.new(0, 2.05 * visualScale, 0)
-	local baseCFrame = CFrame.lookAt(basePosition, basePosition + spawnLook)
-
-	local root = Instance.new("Part")
-	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(2.25, 3.05, 1.75)
-	root.Transparency = 1
-	root.Anchored = true
-	root.CanCollide = true
-	root.CanTouch = true
-	root.CanQuery = true
-	root.CFrame = baseCFrame
-	root.Parent = model
-
-	local function makePart(name, size, color, material, className)
-		local part = Instance.new(className or "Part")
-		part.Name = name
-		part.Size = size
-		part.Color = color
-		part.Material = material or Enum.Material.SmoothPlastic
-		part.Anchored = false
-		part.Massless = true
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = true
-		part.Parent = model
-		return part
-	end
-
-	local function weldPart(part, parentPart, localCFrame)
-		part.CFrame = parentPart.CFrame * localCFrame
-		local weld = Instance.new("WeldConstraint")
-		weld.Name = part.Name .. "Weld"
-		weld.Part0 = parentPart
-		weld.Part1 = part
-		weld.Parent = part
-		return part
-	end
-
-	local visualRoot = makePart("VisualRoot", Vector3.new(0.5, 0.5, 0.5), Color3.new(), Enum.Material.SmoothPlastic)
-	visualRoot.Transparency = 1
-	visualRoot.CastShadow = false
-	visualRoot.CFrame = root.CFrame
-
-	local bodyMotor = Instance.new("Motor6D")
-	bodyMotor.Name = "BodyMotor"
-	bodyMotor.Part0 = root
-	bodyMotor.Part1 = visualRoot
-	bodyMotor.C0 = CFrame.identity
-	bodyMotor.C1 = CFrame.identity
-	bodyMotor.Parent = root
-
-	local function attachRoot(name, size, localCFrame, color, material, className)
-		return weldPart(makePart(name, size, color, material, className), visualRoot, localCFrame)
-	end
-
-	local deepStone = visual.bodyColor or Color3.fromRGB(38, 45, 54)
-	local midStone = visual.armorColor or Color3.fromRGB(63, 70, 76)
-	local obsidian = deepStone:Lerp(Color3.new(0, 0, 0), 0.38)
-	local paleStone = midStone:Lerp(Color3.new(1, 1, 1), 0.58)
-	local riftBlue = visual.coreColor or Color3.fromRGB(69, 211, 230)
-	local riftWhite = visual.secondaryColor or riftBlue:Lerp(Color3.new(1, 1, 1), 0.62)
-	local eyeAmber = visual.eyeColor or Color3.fromRGB(255, 170, 61)
-
-	local lowerBody = attachRoot(
-		"StoneBody",
-		Vector3.new(2.2, 2.15, 1.62),
-		CFrame.new(0, -0.08, 0.02),
-		deepStone,
-		Enum.Material.Slate,
-		"Part"
-	)
-	lowerBody.Shape = Enum.PartType.Ball
-
-	local hood = attachRoot(
-		"HoodStone",
-		Vector3.new(1.82, 1.5, 1.45),
-		CFrame.new(0, 0.75, -0.08),
-		obsidian,
-		Enum.Material.Slate,
-		"Part"
-	)
-	hood.Shape = Enum.PartType.Ball
-
-	attachRoot("ChestPlate", Vector3.new(1.72, 1.28, 0.3), CFrame.new(0, -0.02, -0.9) * CFrame.Angles(math.rad(-5), 0, 0), midStone, Enum.Material.Slate)
-	attachRoot("WaistGuard", Vector3.new(1.65, 0.34, 1.28), CFrame.new(0, -0.92, -0.02), obsidian, Enum.Material.Metal)
-
-	local mask = attachRoot("BoneMask", Vector3.new(1.46, 0.84, 0.18), CFrame.new(0, 0.72, -0.84), paleStone, Enum.Material.Limestone)
-	mask.CastShadow = false
-	attachRoot("MaskBrowLeft", Vector3.new(0.72, 0.18, 0.16), CFrame.new(-0.33, 0.91, -0.96) * CFrame.Angles(0, 0, math.rad(-12)), Color3.fromRGB(205, 200, 182), Enum.Material.Limestone)
-	attachRoot("MaskBrowRight", Vector3.new(0.72, 0.18, 0.16), CFrame.new(0.33, 0.91, -0.96) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromRGB(205, 200, 182), Enum.Material.Limestone)
-	attachRoot("MaskFang", Vector3.new(0.22, 0.48, 0.16), CFrame.new(0, 0.39, -0.98), Color3.fromRGB(160, 157, 145), Enum.Material.Limestone, "WedgePart")
-
-	attachRoot("LeftEye", Vector3.new(0.3, 0.1, 0.08), CFrame.new(-0.34, 0.74, -1), eyeAmber, Enum.Material.Neon)
-	attachRoot("RightEye", Vector3.new(0.3, 0.1, 0.08), CFrame.new(0.34, 0.74, -1), eyeAmber, Enum.Material.Neon)
-
-	local core = attachRoot("RiftCore", Vector3.new(0.58, 0.58, 0.26), CFrame.new(0, -0.02, -1.1), riftBlue, Enum.Material.Neon, "Part")
-	core.Shape = Enum.PartType.Ball
-	local coreInset = weldPart(makePart("RiftCoreInset", Vector3.new(0.25, 0.25, 0.1), riftWhite, Enum.Material.Neon), core, CFrame.new(0, 0, -0.16))
-	coreInset.Shape = Enum.PartType.Ball
-
-	attachRoot("LeftCoreVein", Vector3.new(0.07, 0.78, 0.07), CFrame.new(-0.38, -0.18, -1.08) * CFrame.Angles(0, 0, math.rad(-42)), riftBlue, Enum.Material.Neon)
-	attachRoot("RightCoreVein", Vector3.new(0.07, 0.78, 0.07), CFrame.new(0.38, -0.18, -1.08) * CFrame.Angles(0, 0, math.rad(42)), riftBlue, Enum.Material.Neon)
-	attachRoot("LowerCoreVein", Vector3.new(0.07, 0.62, 0.07), CFrame.new(0, -0.55, -1.08), riftBlue, Enum.Material.Neon)
-
-	local leftShoulder = attachRoot("LeftShoulderArmor", Vector3.new(0.92, 1.08, 1.12), CFrame.new(-1.17, 0.2, -0.04) * CFrame.Angles(0, 0, math.rad(-12)), midStone, Enum.Material.Slate, "WedgePart")
-	local rightShoulder = attachRoot("RightShoulderArmor", Vector3.new(0.92, 1.08, 1.12), CFrame.new(1.17, 0.2, -0.04) * CFrame.Angles(0, math.rad(180), math.rad(12)), midStone, Enum.Material.Slate, "WedgePart")
-	leftShoulder.CastShadow = true
-	rightShoulder.CastShadow = true
-
-	local function makeClawSide(sideName, sign)
-		local arm = makePart(sideName .. "ClawArm", Vector3.new(0.48, 1.72, 0.52), obsidian, Enum.Material.Slate)
-		arm.CFrame = visualRoot.CFrame * CFrame.new(sign * 1.42, -0.45, -0.05) * CFrame.Angles(0, 0, math.rad(sign * 19))
-		local motor = Instance.new("Motor6D")
-		motor.Name = sideName .. "ClawMotor"
-		motor.Part0 = visualRoot
-		motor.Part1 = arm
-		motor.C0 = CFrame.new(sign * 1.42, -0.45, -0.05) * CFrame.Angles(0, 0, math.rad(sign * 19))
-		motor.C1 = CFrame.identity
-		motor.Parent = visualRoot
-
-		weldPart(makePart(sideName .. "ArmCuff", Vector3.new(0.68, 0.4, 0.7), midStone, Enum.Material.Metal), arm, CFrame.new(0, -0.66, 0))
-		local hand = weldPart(makePart(sideName .. "Claw", Vector3.new(0.82, 0.38, 0.78), deepStone, Enum.Material.Slate), arm, CFrame.new(0, -1, -0.25) * CFrame.Angles(math.rad(-12), 0, 0))
-		weldPart(makePart(sideName .. "ClawGlow", Vector3.new(0.52, 0.12, 0.62), riftBlue, Enum.Material.Neon), hand, CFrame.new(0, -0.18, -0.07))
-
-		for index = 1, 3 do
-			local x = (index - 2) * 0.27
-			local talon = makePart(sideName .. "Talon" .. index, Vector3.new(0.18, 0.22, 0.72), riftWhite, Enum.Material.Neon, "WedgePart")
-			weldPart(talon, hand, CFrame.new(x, -0.08, -0.62) * CFrame.Angles(math.rad(-24), 0, 0))
-		end
-	end
-
-	makeClawSide("Left", -1)
-	makeClawSide("Right", 1)
-
-	local function makeFootSide(sideName, sign)
-		local foot = makePart(sideName .. "Foot", Vector3.new(0.92, 0.42, 1.18), obsidian, Enum.Material.Slate)
-		local footC0 = CFrame.new(sign * 0.55, -1.43, -0.24)
-		foot.CFrame = visualRoot.CFrame * footC0
-		local motor = Instance.new("Motor6D")
-		motor.Name = sideName .. "FootMotor"
-		motor.Part0 = visualRoot
-		motor.Part1 = foot
-		motor.C0 = footC0
-		motor.C1 = CFrame.identity
-		motor.Parent = visualRoot
-		weldPart(makePart(sideName .. "ToePlate", Vector3.new(0.72, 0.13, 0.62), midStone, Enum.Material.Metal), foot, CFrame.new(0, -0.19, -0.39))
-	end
-
-	makeFootSide("Left", -1)
-	makeFootSide("Right", 1)
-
-	local leftHorn = attachRoot("LeftHorn", Vector3.new(0.42, 1.18, 0.48), CFrame.new(-0.72, 1.45, -0.04) * CFrame.Angles(0, 0, math.rad(-22)), paleStone, Enum.Material.Limestone, "WedgePart")
-	local rightHorn = attachRoot("RightHorn", Vector3.new(0.42, 1.18, 0.48), CFrame.new(0.72, 1.45, -0.04) * CFrame.Angles(0, math.rad(180), math.rad(22)), paleStone, Enum.Material.Limestone, "WedgePart")
-	leftHorn.CastShadow = true
-	rightHorn.CastShadow = true
-
-	local shardOffsets = {
-		{ Vector3.new(-0.7, 0.42, 0.74), -18, 0.92 },
-		{ Vector3.new(0, 0.88, 0.83), 0, 1.35 },
-		{ Vector3.new(0.7, 0.42, 0.74), 18, 0.92 },
-	}
-	for index, data in ipairs(shardOffsets) do
-		attachRoot(
-			"BackRiftShard" .. index,
-			Vector3.new(0.34, data[3], 0.38),
-			CFrame.new(data[1]) * CFrame.Angles(math.rad(12), 0, math.rad(data[2])),
-			index == 2 and riftBlue or Color3.fromRGB(44, 112, 128),
-			index == 2 and Enum.Material.Neon or Enum.Material.Slate,
-			"WedgePart"
-		)
-	end
-
-	local coreLight = Instance.new("PointLight")
-	coreLight.Name = "WorldlingGlow"
-	coreLight.Color = riftBlue
-	coreLight.Brightness = 1.35
-	coreLight.Range = 10
-	coreLight.Shadows = true
-	coreLight.Parent = core
-
-	local eyeLight = Instance.new("PointLight")
-	eyeLight.Name = "EyeGlow"
-	eyeLight.Color = eyeAmber
-	eyeLight.Brightness = 0.55
-	eyeLight.Range = 5
-	eyeLight.Parent = mask
-
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "RiftOutline"
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.FillColor = Color3.fromRGB(15, 22, 27)
-	highlight.FillTransparency = 0.88
-	highlight.OutlineColor = Color3.fromRGB(80, 190, 201)
-	highlight.OutlineTransparency = 0.52
-	highlight.Parent = model
-
-	local humanoid = Instance.new("Humanoid")
-	humanoid.MaxHealth = config.maxHealth
-	humanoid.Health = humanoid.MaxHealth
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid.Parent = model
+	spawnLook = spawnLook.Magnitude > 0.01 and spawnLook.Unit or Vector3.new(0, 0, -1)
+	model:PivotTo(CFrame.lookAt(spawnCFrame.Position, spawnCFrame.Position + spawnLook))
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "HealthBillboard"
@@ -701,7 +501,8 @@ local function createWorldlingModel(spawnCFrame, enemyId, campId)
 	model:SetAttribute("HomePosition", groundedPosition)
 	model:SetAttribute("GroundY", groundY)
 	model:SetAttribute("IsReturningHome", false)
-	model:SetAttribute("VisualVersion", 4)
+	model:SetAttribute("VisualVersion", 5)
+	model:SetAttribute("LocomotionSpeed", 0)
 	return model
 end
 
@@ -1384,6 +1185,7 @@ local function grantItemDrop(player, item, energyReward, dropContext)
 end
 
 local function awardDefeat(player, enemy)
+	if WorldTravelService.IsPending(player) then return end
 	local enemyId = enemy:GetAttribute("EnemyId")
 	local config = EnemyDatabase.Get(enemyId) or EnemyDatabase.Enemies.Worldling
 	local progress = getWorldProgress(player)
@@ -1476,90 +1278,42 @@ local function getAggroTarget(enemy)
 	return targetPlayer, distance
 end
 
-local function pulseEnemyAttack(enemy)
-	local root = enemy.PrimaryPart
-	if not root then return end
+local function pulseEnemyAttack(enemy, targetPlayer, config)
+	local serial = (enemy:GetAttribute("AttackSerial") or 0) + 1
+	local profile = EnemyAnimationConfig.Attack(enemy:GetAttribute("EnemyId"), serial)
+	enemy:SetAttribute("AttackStartedAt", Workspace:GetServerTimeNow())
+	enemy:SetAttribute("AttackSerial", serial)
 	enemy:SetAttribute("IsAttacking", true)
 
-	local core = enemy:FindFirstChild("RiftCore")
-	local body = enemy:FindFirstChild("StoneBody")
-	local leftMotor = enemy:FindFirstChild("LeftClawMotor", true)
-	local rightMotor = enemy:FindFirstChild("RightClawMotor", true)
-	local windup = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local strike = TweenInfo.new(0.09, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-	local recover = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-
-	local leftBase = leftMotor and leftMotor.C0
-	local rightBase = rightMotor and rightMotor.C0
-	local bodySize = body and body.Size
-	local coreSize = core and core.Size
-	local coreColor = core and core.Color
-
-	if leftMotor then
-		TweenService:Create(leftMotor, windup, { C0 = leftBase * CFrame.new(0, 0.12, 0.18) * CFrame.Angles(math.rad(8), math.rad(10), math.rad(-34)) }):Play()
-	end
-	if rightMotor then
-		TweenService:Create(rightMotor, windup, { C0 = rightBase * CFrame.new(0, 0.12, 0.18) * CFrame.Angles(math.rad(8), math.rad(-10), math.rad(34)) }):Play()
-	end
-	if body then
-		TweenService:Create(body, windup, { Size = Vector3.new(bodySize.X * 1.07, bodySize.Y * 0.94, bodySize.Z * 1.07) }):Play()
-	end
-
-	task.delay(0.1, function()
-		if not enemy.Parent then return end
-		if leftMotor and leftMotor.Parent then
-			TweenService:Create(leftMotor, strike, { C0 = leftBase * CFrame.new(-0.12, -0.08, -0.62) * CFrame.Angles(math.rad(-24), 0, math.rad(58)) }):Play()
-		end
-		if rightMotor and rightMotor.Parent then
-			TweenService:Create(rightMotor, strike, { C0 = rightBase * CFrame.new(0.12, -0.08, -0.62) * CFrame.Angles(math.rad(-24), 0, math.rad(-58)) }):Play()
-		end
-		if core and core.Parent then
-			core.Color = Color3.fromRGB(255, 72, 62)
-			TweenService:Create(core, strike, { Size = coreSize * 1.32 }):Play()
-		end
-		if body and body.Parent then
-			TweenService:Create(body, strike, { Size = Vector3.new(bodySize.X * 0.94, bodySize.Y * 1.08, bodySize.Z * 0.94) }):Play()
-		end
+	-- Damage belongs to the strike frame, after a readable, dodgeable windup.
+	task.delay(profile.hitTime, function()
+		if not enemy.Parent or not enemy:GetAttribute("Alive") or enemy:GetAttribute("AttackSerial") ~= serial then return end
+		if targetPlayer.Parent ~= Players then return end
+		local root = enemy.PrimaryPart
+		local character = targetPlayer.Character
+		local targetRoot = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not targetRoot or not humanoid or humanoid.Health <= 0 then return end
+		local offset = targetRoot.Position - root.Position
+		local flat = Vector3.new(offset.X, 0, offset.Z)
+		if offset.Magnitude > config.attackRange + 0.25 then return end
+		if flat.Magnitude > 0.1 and root.CFrame.LookVector:Dot(flat.Unit) < 0.2 then return end
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Exclude
+		rayParams.FilterDescendantsInstances = { NPCs, character, EnemySpawns }
+		rayParams.RespectCanCollide = true
+		if Workspace:Raycast(root.Position, offset, rayParams) then return end
+		humanoid:TakeDamage(config.damage)
+		CombatStateUpdated:FireClient(targetPlayer, {
+			enemyName = enemy.Name,
+			enemyDamage = config.damage,
+			enemyPosition = root.Position,
+		})
 	end)
-
-	task.delay(0.21, function()
-		if leftMotor and leftMotor.Parent then TweenService:Create(leftMotor, recover, { C0 = leftBase }):Play() end
-		if rightMotor and rightMotor.Parent then TweenService:Create(rightMotor, recover, { C0 = rightBase }):Play() end
-		if core and core.Parent then
-			core.Color = coreColor
-			TweenService:Create(core, recover, { Size = coreSize }):Play()
+	task.delay(profile.duration, function()
+		if enemy.Parent and enemy:GetAttribute("AttackSerial") == serial then
+			enemy:SetAttribute("IsAttacking", false)
 		end
-		if body and body.Parent then TweenService:Create(body, recover, { Size = bodySize }):Play() end
-	end)
-
-	local slashFolder = Instance.new("Folder")
-	slashFolder.Name = "WorldlingAttackVfx"
-	slashFolder.Parent = Workspace
-	for index = 1, 3 do
-		local slash = Instance.new("Part")
-		slash.Name = "WorldlingClawSlash" .. index
-		slash.Anchored = true
-		slash.CanCollide = false
-		slash.CanTouch = false
-		slash.CanQuery = false
-		slash.CastShadow = false
-		slash.Material = Enum.Material.Neon
-		slash.Color = index == 2 and Color3.fromRGB(197, 249, 255) or Color3.fromRGB(74, 219, 230)
-		slash.Transparency = 0.12 + index * 0.08
-		slash.Size = Vector3.new(0.08, 1.8 + index * 0.24, 0.13)
-		slash.CFrame = root.CFrame * CFrame.new((index - 2) * 0.34, 0.05, -2.15) * CFrame.Angles(math.rad(12), math.rad(8), math.rad(42 + index * 20))
-		slash.Parent = slashFolder
-		TweenService:Create(slash, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Transparency = 1,
-			Size = slash.Size + Vector3.new(0.02, 1.05, 0.02),
-			CFrame = slash.CFrame * CFrame.new(0, 0.38, -0.6) * CFrame.Angles(0, 0, math.rad(16)),
-		}):Play()
-	end
-	task.delay(0.32, function()
-		if slashFolder.Parent then slashFolder:Destroy() end
-	end)
-	task.delay(0.46, function()
-		if enemy.Parent then enemy:SetAttribute("IsAttacking", false) end
 	end)
 end
 
@@ -1572,104 +1326,92 @@ local function startEnemyAttackLoop(enemy)
 	task.spawn(function()
 		local enemyId = enemy:GetAttribute("EnemyId")
 		local config = EnemyDatabase.Get(enemyId) or EnemyDatabase.Enemies.Worldling
-		local lastHitAt = 0
-		local spawnPart = enemyStates[enemy] and enemyStates[enemy].spawnPart
-		local storedHomePosition = enemy:GetAttribute("HomePosition")
-		local homePosition = typeof(storedHomePosition) == "Vector3" and storedHomePosition
-			or (spawnPart and spawnPart.Position)
-			or (enemy.PrimaryPart and enemy.PrimaryPart.Position)
-			or Vector3.zero
-		local campBuffer = 2.5
+		local homePosition = enemy:GetAttribute("HomePosition")
+		local footOffset = homePosition.Y - (enemy:GetAttribute("GroundY") or homePosition.Y)
+		local lastHitAt, groundSampleAt, speedPublishAt = 0, 0, 0
+		local speed, floorY = 0, homePosition.Y
+		local dt = 1 / 60
 
 		while enemy.Parent and enemy:GetAttribute("Alive") do
-			local enemyRoot = enemy.PrimaryPart
-			if not enemyRoot then break end
-
+			local root = enemy.PrimaryPart
+			if not root then break end
+			dt = math.min(dt, 0.05)
 			local state = enemyStates[enemy]
 			local targetPlayer, distance = getAggroTarget(enemy)
-			local currentPosition = enemyRoot.Position
-			local flatHome = homePosition
-			local distanceFromHome = (currentPosition - flatHome).Magnitude
-			local isOutsideCamp = distanceFromHome > config.leashRange
-			local mustHardReturn = distanceFromHome > config.leashRange + campBuffer
+			local position = root.Position
+			local fromHome = Vector3.new(position.X - homePosition.X, 0, position.Z - homePosition.Z).Magnitude
+			local outside = fromHome > config.leashRange
+			local targetRoot = targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+			local goal, face, desiredSpeed
+			desiredSpeed = 0
+			local now = os.clock()
+			local attacking = enemy:GetAttribute("IsAttacking") == true
 
-			local targetRoot = nil
-			local humanoid = nil
-			local flatTarget = nil
-
-			if targetPlayer then
-				local character = targetPlayer.Character
-				targetRoot = character and character:FindFirstChild("HumanoidRootPart")
-				humanoid = character and character:FindFirstChildOfClass("Humanoid")
-				if targetRoot and humanoid and humanoid.Health > 0 then
-					flatTarget = Vector3.new(targetRoot.Position.X, currentPosition.Y, targetRoot.Position.Z)
-				else
-					if state then state.targetPlayer = nil end
-					targetPlayer = nil
+			if not attacking then
+				if state and state.isLeashingHome then
+					goal = homePosition
+					desiredSpeed = 8
+				elseif targetRoot then
+					local target = Vector3.new(targetRoot.Position.X, position.Y, targetRoot.Position.Z)
+					face = target
+					if outside and distance > config.attackRange then
+						if state then state.isLeashingHome = true end
+						goal, desiredSpeed = homePosition, 8
+					elseif distance <= config.attackRange then
+						local aim = target - position
+						local facing = aim.Magnitude < 0.01 or root.CFrame.LookVector:Dot(aim.Unit) > 0.8
+						if facing and now - lastHitAt >= config.attackCooldown then
+							lastHitAt = now
+							pulseEnemyAttack(enemy, targetPlayer, config)
+						end
+					else
+						goal = target
+						desiredSpeed = (config.chaseStep or 0.72) / 0.15
+					end
+				elseif fromHome > 0.15 then
+					goal, desiredSpeed = homePosition, 8
 				end
 			end
 
-			-- Camp rule: the Worldling returns only when the Worldling itself leaves its camp range.
-
-			local function moveToward(goal, maxStep, faceGoal)
-				local direction = goal - currentPosition
-				if direction.Magnitude <= 0.05 then return end
-				local step = math.min(maxStep, math.max(0.18, direction.Magnitude * 0.18))
-				local newPosition = currentPosition + direction.Unit * step
-				enemy:PivotTo(CFrame.lookAt(newPosition, faceGoal or goal))
-			end
-
-			if state and state.isLeashingHome then
-				local directionHome = flatHome - currentPosition
-				if directionHome.Magnitude > 0.85 then
-					enemy:SetAttribute("IsReturningHome", true)
-					moveToward(flatHome, mustHardReturn and 1.65 or 1.25, flatHome)
-				else
+			if goal == homePosition and fromHome <= 0.18 then
+				goal, desiredSpeed = nil, 0
+				if state then
 					state.isLeashingHome = false
 					state.targetPlayer = nil
-					enemy:SetAttribute("IsReturningHome", false)
-					enemy:PivotTo(CFrame.lookAt(flatHome, flatHome + enemyRoot.CFrame.LookVector))
 					setCampRangeVisible(state.spawnPart, false)
 				end
-			elseif targetPlayer and flatTarget then
-				local canStrike = distance <= config.attackRange
-
-				if isOutsideCamp and not canStrike then
-					if state then state.isLeashingHome = true end
-					enemy:SetAttribute("IsReturningHome", true)
-					moveToward(flatHome, mustHardReturn and 1.65 or 1.25, flatHome)
-				elseif canStrike then
-					enemy:SetAttribute("IsReturningHome", isOutsideCamp)
-					enemy:PivotTo(CFrame.lookAt(currentPosition, flatTarget))
-					if os.clock() - lastHitAt >= config.attackCooldown then
-						lastHitAt = os.clock()
-						humanoid:TakeDamage(config.damage)
-						pulseEnemyAttack(enemy)
-						CombatStateUpdated:FireClient(targetPlayer, {
-							enemyName = enemy.Name,
-							enemyDamage = config.damage,
-							enemyPosition = enemyRoot.Position,
-						})
-					end
-				else
-					enemy:SetAttribute("IsReturningHome", false)
-					moveToward(flatTarget, config.chaseStep or 0.72, flatTarget)
+			end
+			enemy:SetAttribute("IsReturningHome", goal == homePosition)
+			speed += (desiredSpeed - speed) * (1 - math.exp(-dt * 8))
+			local newPosition = position
+			if goal and speed > 0.01 then
+				local delta = Vector3.new(goal.X - position.X, 0, goal.Z - position.Z)
+				if delta.Magnitude > 0.01 then
+					newPosition += delta.Unit * math.min(speed * dt, delta.Magnitude)
 				end
-			else
-				local directionHome = flatHome - currentPosition
-				if directionHome.Magnitude > 0.85 then
-					enemy:SetAttribute("IsReturningHome", true)
-					moveToward(flatHome, 1.25, flatHome)
-				else
-					enemy:SetAttribute("IsReturningHome", false)
-					enemy:PivotTo(CFrame.lookAt(flatHome, flatHome + enemyRoot.CFrame.LookVector))
-					if state then setCampRangeVisible(state.spawnPart, false) end
-				end
+				face = goal
 			end
 
-			task.wait(0.15)
+			if now >= groundSampleAt and goal then
+				groundSampleAt = now + 0.1
+				local sampled = resolveEnemyGroundY(newPosition) + footOffset
+				if math.abs(sampled - position.Y) < 3 then floorY = sampled end
+			end
+			newPosition = Vector3.new(newPosition.X, position.Y + (floorY - position.Y) * (1 - math.exp(-dt * 15)), newPosition.Z)
+			local rotation = root.CFrame.Rotation
+			if face then
+				local flatFace = Vector3.new(face.X, newPosition.Y, face.Z)
+				if (flatFace - newPosition).Magnitude > 0.01 then
+					rotation = rotation:Lerp(CFrame.lookAt(newPosition, flatFace).Rotation, 1 - math.exp(-dt * 9))
+				end
+			end
+			root.CFrame = CFrame.new(newPosition) * rotation
+			if now >= speedPublishAt then
+				speedPublishAt = now + 0.08
+				enemy:SetAttribute("LocomotionSpeed", goal and speed or 0)
+			end
+			dt = RunService.Heartbeat:Wait()
 		end
-
 		enemyAttackLoops[enemy] = nil
 	end)
 end
@@ -1926,6 +1668,9 @@ SettingsAction.OnServerInvoke = function(player, action, patch)
 	if action == "Get" then
 		return settingsResponse(player, true, "Settings loaded.")
 	end
+	if WorldTravelService.IsPending(player) then
+		return settingsResponse(player, false, "Your journey is being saved for world travel.")
+	end
 	if action ~= "Update" or type(patch) ~= "table" then
 		return settingsResponse(player, false, "Invalid settings update.")
 	end
@@ -1965,6 +1710,9 @@ local function inventoryResponse(player, ok, message)
 end
 
 InventoryAction.OnServerInvoke = function(player, action, itemId)
+	if WorldTravelService.IsPending(player) then
+		return inventoryResponse(player, false, "Your journey is being saved for world travel.")
+	end
 	if type(action) ~= "string" or type(itemId) ~= "string" then
 		return inventoryResponse(player, false, "Invalid inventory request.")
 	end
@@ -2364,7 +2112,8 @@ local function serializePlayerData(player)
 	}
 end
 
-local function savePlayerData(player, force)
+local function savePlayerData(player, force, departureSnapshot)
+	if WorldTravelService.IsPending(player) and not departureSnapshot then return false end
 	if not playerDataLoaded[player] or savingPlayers[player] then
 		return false
 	end
@@ -2373,7 +2122,9 @@ local function savePlayerData(player, force)
 	end
 
 	savingPlayers[player] = true
-	local ok = PlayerDataStore.Save(player.UserId, serializePlayerData(player))
+	local called, saved = pcall(PlayerDataStore.Save, player.UserId, departureSnapshot or serializePlayerData(player))
+	local ok = called and saved == true
+	if not called then warn("[CombatService] Save failed: " .. tostring(saved)) end
 	savingPlayers[player] = nil
 	if ok then
 		dirtyPlayers[player] = false
@@ -2503,6 +2254,7 @@ end)
 
 local function applyPlayerDamageToEnemy(player, enemy, damage, context)
 	if not player or not player.Parent or not playerDataLoaded[player] then return false end
+	if WorldTravelService.IsPending(player) then return false end
 	if not enemy or not enemy.Parent or not enemy:GetAttribute("Alive") then return false end
 	local humanoid = enemy:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then return false end
@@ -2519,6 +2271,7 @@ local function applyPlayerDamageToEnemy(player, enemy, damage, context)
 	damage = math.max(1, math.floor(tonumber(damage) or 1))
 	local enemyPosition = enemy.PrimaryPart and enemy.PrimaryPart.Position or nil
 	humanoid:TakeDamage(damage)
+	enemy:SetAttribute("HitReactAt", Workspace:GetServerTimeNow())
 	if getWorldProgress(player).tutorialStage == TUTORIAL_STAGE.FirstStrike
 		and enemy:GetAttribute("CampId") == "Mossbound" then
 		advanceTutorial(
@@ -2810,6 +2563,7 @@ end
 
 AttackEnemy.OnServerEvent:Connect(function(player, request)
 	if not playerDataLoaded[player] then return end
+	if WorldTravelService.IsPending(player) then return end
 	local equippedWeapon = getEquippedWeaponItem(player)
 	if equippedWeapon and equippedWeapon.weaponClass == "Bow" then
 		handleBowAttack(player, request)
@@ -2871,8 +2625,6 @@ local bossAltar = worldInteractives and worldInteractives:FindFirstChild("BossAl
 local bossPrompt = bossAltar and bossAltar:FindFirstChild("BossPrompt", true)
 local portalModel = worldInteractives and worldInteractives:FindFirstChild("World2Portal")
 local portalPrompt = portalModel and portalModel:FindFirstChild("PortalPrompt", true)
-local previewModel = worldInteractives and worldInteractives:FindFirstChild("World2Preview")
-local returnPrompt = previewModel and previewModel:FindFirstChild("ReturnPrompt", true)
 local bossSpawn = EnemySpawns:FindFirstChild("GroveWardenSpawn")
 
 local tutorialPrompts = {
@@ -2904,6 +2656,7 @@ end
 if chroniclePrompt and chroniclePrompt:IsA("ProximityPrompt") then
 	chroniclePrompt.Triggered:Connect(function(player)
 		if not playerDataLoaded[player] then return end
+		if WorldTravelService.IsPending(player) then return end
 		if getWorldProgress(player).tutorialStage == TUTORIAL_STAGE.Chronicle then
 			advanceTutorial(
 				player,
@@ -2918,6 +2671,7 @@ end
 if forgePrompt and forgePrompt:IsA("ProximityPrompt") then
 	forgePrompt.Triggered:Connect(function(player)
 		if not playerDataLoaded[player] then return end
+		if WorldTravelService.IsPending(player) then return end
 		local progress = getWorldProgress(player)
 		if progress.tutorialStage == TUTORIAL_STAGE.Chronicle then
 			sendWorldMessage(player, "CHRONICLE UNREAD", "Study the World Chronicle before binding your first weapon.")
@@ -2953,6 +2707,7 @@ end
 if shopPrompt and shopPrompt:IsA("ProximityPrompt") then
 	shopPrompt.Triggered:Connect(function(player)
 		if not playerDataLoaded[player] then return end
+		if WorldTravelService.IsPending(player) then return end
 		if getWorldProgress(player).tutorialStage == TUTORIAL_STAGE.VisitShop then
 			ensureTutorialShopFunds(player)
 		end
@@ -2967,6 +2722,7 @@ end
 if bossPrompt and bossPrompt:IsA("ProximityPrompt") then
 	bossPrompt.Triggered:Connect(function(player)
 		if not playerDataLoaded[player] then return end
+		if WorldTravelService.IsPending(player) then return end
 		local progress = getWorldProgress(player)
 		local clearedCount = countCampClears(progress)
 		if clearedCount < #CAMP_ORDER then
@@ -2992,6 +2748,12 @@ if bossPrompt and bossPrompt:IsA("ProximityPrompt") then
 
 		local enemy = spawnEnemyAt(bossSpawn)
 		if enemy then
+			if progress.tutorialStage == TUTORIAL_STAGE.ChallengeBoss then
+				local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.Health > 0 then
+					humanoid.Health = humanoid.MaxHealth
+				end
+			end
 			bossActive = true
 			broadcastWorldProgress()
 			if progress.tutorialStage <= TUTORIAL_STAGE.ChallengeBoss then
@@ -3012,49 +2774,34 @@ if bossPrompt and bossPrompt:IsA("ProximityPrompt") then
 end
 
 if portalPrompt and portalPrompt:IsA("ProximityPrompt") then
+	portalModel:SetAttribute("DestinationPlaceId", WorldTravelConfig.World2.placeId)
+	portalPrompt.ObjectText = "World II"
+	portalPrompt.ActionText = "Travel to World II"
 	portalPrompt.Triggered:Connect(function(player)
 		if not playerDataLoaded[player] then return end
+		if not WorldTravelService.CanUsePrompt(player, portalPrompt) then return end
 		local progress = getWorldProgress(player)
 		if not progress.bossDefeated then
 			sendWorldMessage(player, "THRESHOLD DORMANT", "The Grove Warden still binds this gate.")
 			return
 		end
-		local arrival = previewModel and previewModel:FindFirstChild("World2Arrival", true)
-		local character = player.Character
-		if arrival and arrival:IsA("BasePart") and character then
-			clearTutorialLoadout(player)
-			character:PivotTo(arrival.CFrame + Vector3.new(0, 3, 0))
-			local completedNow = advanceTutorial(
+		WorldTravelService.Travel(player, "World2", function()
+			local deadline = os.clock() + 15
+			while savingPlayers[player] and player.Parent and os.clock() < deadline do task.wait(0.05) end
+			if not player.Parent or savingPlayers[player] then return false end
+			local snapshot = serializePlayerData(player)
+			snapshot.world1.tutorialStage = TUTORIAL_STAGE.Complete
+			if not savePlayerData(player, true, snapshot) then return false end
+			if not player.Parent then return true end
+			advanceTutorial(
 				player,
 				TUTORIAL_STAGE.Complete,
 				"PATH MASTERED",
 				"The trial armaments have returned. Your earned items and Luck remain yours."
 			)
-			if not completedNow then
-				sendWorldMessage(player, "WORLD I COMPLETE", "The next world waits beyond the threshold.")
-			else
-				WorldInteraction:FireClient(player, {
-					kind = "Story",
-					id = "world1_complete",
-					category = "WORLD I COMPLETE",
-					speaker = "THE CHRONICLE",
-					title = "THE GROVE REMEMBERS",
-					story = {
-						"The Grove speaks your name again. Carry what chance entrusted to you; beyond this veil, stranger worlds are already listening.",
-					},
-				})
-			end
-		end
-	end)
-end
-
-if returnPrompt and returnPrompt:IsA("ProximityPrompt") then
-	returnPrompt.Triggered:Connect(function(player)
-		local character = player.Character
-		local spawnLocation = Workspace:FindFirstChildOfClass("SpawnLocation")
-		if character and spawnLocation then
-			character:PivotTo(spawnLocation.CFrame + Vector3.new(0, 3, 0))
-		end
+			dirtyPlayers[player] = false
+			return true
+		end)
 	end)
 end
 

@@ -315,7 +315,9 @@ ItemDatabase.Items = {
 		},
 		modelName = "frostveil_katana",
 		characterScale = 0.7,
-		r15Offset = CFrame.new(0, -0.14, -0.02) * CFrame.Angles(math.rad(-72), 0, math.rad(-14)),
+		-- Match the native R15 RightGripAttachment so the blade remains aligned
+		-- with the palm instead of appearing to pivot independently of the wrist.
+		r15Offset = CFrame.new(0, -0.15, 0) * CFrame.Angles(math.rad(-90), 0, math.rad(-5)),
 		r6Offset = CFrame.new(0.02, -1.04, -0.02) * CFrame.Angles(math.rad(-16), 0, math.rad(-22)),
 		rarity = "Rare",
 		weight = 430,

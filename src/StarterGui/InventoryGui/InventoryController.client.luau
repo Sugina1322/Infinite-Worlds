@@ -98,6 +98,7 @@ local RARITY_RANK = {
 local SORT_MODES = { "Rarity", "Count", "Name" }
 local latestSnapshot = nil
 local selectedItemId = nil
+local requestedFocusItemId = nil
 local currentFilter = "All"
 local sortIndex = 1
 local layoutMode = "regular"
@@ -110,6 +111,23 @@ local activeTweens = {}
 local messageSerial = 0
 local previewItemId = nil
 local forgeMode = false
+
+local function setSelectedItemId(itemId)
+	selectedItemId = itemId
+	gui:SetAttribute("SelectedItemId", itemId or "")
+end
+
+local function tutorialFocusItemId()
+	local stage = tonumber(player:GetAttribute("World1TutorialStage")) or 0
+	if stage == 3 or stage == 4 then
+		return "void_needle"
+	elseif stage == 8 then
+		return "riftwing_crest"
+	end
+	return nil
+end
+
+gui:SetAttribute("SelectedItemId", "")
 
 local function addCorner(parent, radius)
 	local corner = Instance.new("UICorner")
@@ -559,7 +577,7 @@ local function updateDetail()
 	local item = selectedItemId and findItem(selectedItemId)
 	updatePreview(item)
 	if not item or item.count <= 0 then
-		selectedItemId = nil
+		setSelectedItemId(nil)
 		rarityLabel.Text = "SELECT AN ITEM"
 		rarityLabel.TextColor3 = COLORS.bronze
 		selectionMark.BackgroundColor3 = COLORS.bronze
@@ -773,7 +791,8 @@ local function makeRow(item, order)
 		end
 	end)
 	row.MouseButton1Click:Connect(function()
-		selectedItemId = item.id
+		requestedFocusItemId = nil
+		setSelectedItemId(item.id)
 		dismantleConfirmationId = nil
 		fuseConfirmationId = nil
 		setMessage("")
@@ -797,7 +816,7 @@ local function renderRows()
 		end
 	end
 	if not selectedIsVisible then
-		selectedItemId = visibleItems[1] and visibleItems[1].id or nil
+		setSelectedItemId(visibleItems[1] and visibleItems[1].id or nil)
 	end
 
 	emptyLabel.Visible = #visibleItems == 0
@@ -815,6 +834,13 @@ local function render(snapshot)
 		return
 	end
 	latestSnapshot = snapshot
+	local focusItemId = requestedFocusItemId or (isOpen and tutorialFocusItemId())
+	if focusItemId and findItem(focusItemId) then
+		setSelectedItemId(focusItemId)
+		if requestedFocusItemId == focusItemId then
+			requestedFocusItemId = nil
+		end
+	end
 	local total = snapshot.totalItems or 0
 	local unique = snapshot.uniqueItems or 0
 	local maximum = snapshot.maxUniqueItems or 0
@@ -1002,7 +1028,8 @@ LootDropped.OnClientEvent:Connect(function(drop)
 	end
 
 	currentFilter = "All"
-	selectedItemId = drop.itemId
+	requestedFocusItemId = nil
+	setSelectedItemId(drop.itemId)
 	dismantleConfirmationId = nil
 	fuseConfirmationId = nil
 	setMessage("Recovered " .. tostring(drop.name or "a new spoil") .. " for your cache.", RARITY_COLORS[drop.rarity] or COLORS.gold, 3.5)
@@ -1022,12 +1049,15 @@ OpenInventory.Event:Connect(function(itemId, preferredFilter, context)
 	updateHeaderMode()
 	dismantleConfirmationId = nil
 	fuseConfirmationId = nil
+	itemId = tutorialFocusItemId() or itemId
 	if type(itemId) == "string" and itemId ~= "" then
 		currentFilter = "All"
-		selectedItemId = itemId
+		requestedFocusItemId = itemId
+		setSelectedItemId(itemId)
 	elseif type(preferredFilter) == "string" and filterButtons[preferredFilter] then
 		currentFilter = preferredFilter
-		selectedItemId = nil
+		requestedFocusItemId = nil
+		setSelectedItemId(nil)
 	end
 
 	updateFilterVisuals()

@@ -114,10 +114,17 @@ local function playCue(cueName, options)
 	local sound = Instance.new("Sound")
 	sound.Name = "IW_" .. cueName
 	sound.SoundId = cue.soundId
-	sound.Volume = math.clamp((cue.volume or 0.25) * (tonumber(options.volumeScale) or 1), 0, 2)
-	sound.PlaybackSpeed = tonumber(options.playbackSpeed)
+	sound.Volume = math.clamp(
+		(cue.volume or 0.25)
+			* (SFXLibrary.OutputGain or 1)
+			* (tonumber(options.volumeScale) or 1),
+		0,
+		2
+	)
+	local baseSpeed = tonumber(options.playbackSpeed)
 		or cue.playbackSpeed
 		or random:NextNumber(cue.speedMin or 1, cue.speedMax or cue.speedMin or 1)
+	sound.PlaybackSpeed = math.clamp(baseSpeed * (tonumber(options.playbackSpeedScale) or 1), 0.5, 2)
 	sound.SoundGroup = effectsGroup
 	sound:SetAttribute("IWAudioCategory", "Effects")
 	if isSpatial then
@@ -172,6 +179,10 @@ local function playEvent(eventName, options)
 			layerOptions.volumeScale = (tonumber(layerOptions.volumeScale) or 1) * (layerData.volumeScale or 1)
 			if layerData.playbackSpeed then
 				layerOptions.playbackSpeed = layerData.playbackSpeed
+			end
+			if layerData.playbackSpeedScale then
+				layerOptions.playbackSpeedScale = (tonumber(layerOptions.playbackSpeedScale) or 1)
+					* layerData.playbackSpeedScale
 			end
 			playCue(layerData.cue, layerOptions)
 		end
@@ -305,53 +316,78 @@ CombatAttackAnimation.Event:Connect(function(comboStage, chargeAlpha)
 	if weaponClass == "Bow" then
 		stopBowDraw()
 	end
-	playCue(SFXLibrary.GetWeaponCue(weaponClass), {
+	local stage = tonumber(comboStage) or 1
+	playEvent(SFXLibrary.GetWeaponAttackEvent(weaponClass), {
 		parent = characterRoot(player.Character),
 		cooldownKey = "LocalWeaponSwing",
-		volumeScale = (tonumber(comboStage) or 1) >= 3 and 1.12 or (0.9 + (tonumber(chargeAlpha) or 0) * 0.18),
+		volumeScale = stage >= 3 and 1.16 or (0.98 + (tonumber(chargeAlpha) or 0) * 0.2),
 	})
+	if stage >= 3 and weaponClass ~= "Bow" then
+		playEvent("FinisherSwingTail", {
+			parent = characterRoot(player.Character),
+			cooldownKey = "LocalWeaponFinisher",
+			volumeScale = weaponClass == "Greatblade" and 1.15 or 0.82,
+		})
+	end
 end)
 
 WeaponAttackBroadcast.OnClientEvent:Connect(function(actor, itemId, comboStage, attackData)
 	if actor == player or typeof(actor) ~= "Instance" or not actor:IsA("Player") then return end
 	local item = ItemDatabase.GetById(itemId or actor:GetAttribute("EquippedWeaponId"))
 	local weaponClass = item and item.weaponClass
-	playCue(SFXLibrary.GetWeaponCue(weaponClass), {
+	local stage = tonumber(comboStage) or 1
+	playEvent(SFXLibrary.GetWeaponAttackEvent(weaponClass), {
 		parent = characterRoot(actor.Character),
 		cooldownKey = "RemoteWeaponSwing:" .. tostring(actor.UserId),
-		volumeScale = (tonumber(comboStage) or 1) >= 3 and 1.1
-			or (type(attackData) == "table" and 0.9 + (tonumber(attackData.chargeAlpha) or 0) * 0.18 or 0.92),
+		volumeScale = stage >= 3 and 1.12
+			or (type(attackData) == "table" and 0.96 + (tonumber(attackData.chargeAlpha) or 0) * 0.18 or 0.96),
 	})
+	if stage >= 3 and weaponClass ~= "Bow" then
+		playEvent("FinisherSwingTail", {
+			parent = characterRoot(actor.Character),
+			cooldownKey = "RemoteWeaponFinisher:" .. tostring(actor.UserId),
+			volumeScale = weaponClass == "Greatblade" and 1.08 or 0.78,
+		})
+	end
 end)
 
 CombatStateUpdated.OnClientEvent:Connect(function(state)
 	if type(state) ~= "table" then return end
 	local enemyDamage = tonumber(state.enemyDamage) or 0
 	if enemyDamage > 0 then
-		playCue("CreatureAttack", {
+		local enemyName = string.lower(tostring(state.enemyName or ""))
+		local isBoss = string.find(enemyName, "warden", 1, true) ~= nil
+		playEvent(isBoss and "BossStrike" or "CreatureStrike", {
 			position = state.enemyPosition,
 			cooldownKey = "EnemyAttack:" .. tostring(state.enemyName),
 		})
-		playCue("BodyHit", {
+		playEvent("PlayerDamaged", {
 			parent = characterRoot(player.Character),
 			cooldownKey = "LocalPlayerDamaged",
+			volumeScale = isBoss and 1.16 or 1,
 		})
 		return
 	end
 
 	if state.hitConfirmed == true then
-		local hitEvent = state.finisher == true and "HeavyHit" or "WeaponImpact"
+		local item = equippedWeapon()
+		local weaponClass = item and item.weaponClass
+		local hitEvent = SFXLibrary.GetWeaponImpactEvent(weaponClass, state.finisher == true)
 		playEvent(hitEvent, {
 			position = state.enemyPosition,
 			cooldownKey = "ConfirmedHit:" .. tostring(state.comboStage or 1),
+			volumeScale = state.projectile == true and (0.94 + (tonumber(state.chargeAlpha) or 0) * 0.16) or 1,
 		})
 		if tonumber(state.health) and state.health <= 0 then
-			task.delay(0.06, function()
-				playEvent("EnemyDefeat", {
-					position = state.enemyPosition,
-					cooldownKey = "EnemyDefeat:" .. tostring(state.enemyName),
-				})
-			end)
+			local enemyName = string.lower(tostring(state.enemyName or ""))
+			if not string.find(enemyName, "warden", 1, true) then
+				task.delay(0.06, function()
+					playEvent("EnemyDefeat", {
+						position = state.enemyPosition,
+						cooldownKey = "EnemyDefeat:" .. tostring(state.enemyName),
+					})
+				end)
+			end
 		end
 	end
 end)
@@ -375,11 +411,25 @@ end)
 WorldInteraction.OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" then return end
 	if payload.kind == "Milestone" then
-		playEvent("Milestone", { cooldownKey = "Milestone:" .. tostring(payload.title) })
+		local title = string.upper(tostring(payload.title or ""))
+		local eventName = "Milestone"
+		if string.find(title, "WARDEN AWAKENS", 1, true) then
+			eventName = "BossAwaken"
+		elseif string.find(title, "WARDEN FALLEN", 1, true) then
+			eventName = "BossDefeat"
+		elseif string.find(title, "CAMP BROKEN", 1, true) then
+			eventName = "CampCleared"
+		elseif string.find(title, "PATH MASTERED", 1, true)
+			or string.find(title, "WORLD I COMPLETE", 1, true) then
+			eventName = "PortalComplete"
+		end
+		playEvent(eventName, { cooldownKey = "Milestone:" .. title })
 	elseif payload.kind == "Tutorial" or payload.kind == "Story" or payload.kind == "Message" then
 		playCue("PanelOpen", { cooldownKey = "ChronicleOpen" })
 	elseif payload.kind == "OpenShop" then
-		playCue("PanelOpen", { cooldownKey = "PanelOpen" })
+		playEvent("ShopOpen", {
+			cooldownKey = "ShopOpen",
+		})
 	end
 end)
 
@@ -406,7 +456,14 @@ local function bindEquipmentSound(attributeName, previousValue)
 		if currentValue == previousValue.value then return end
 		previousValue.value = currentValue
 		if player:GetAttribute("PlayerDataLoaded") == true and player:GetAttribute("IWGameplayStarted") == true then
-			playCue(currentValue and "Equip" or "UIBack", { cooldownKey = "EquipmentChanged:" .. attributeName })
+			if currentValue then
+				playEvent(attributeName == "EquippedRelicId" and "EquipRelic" or "EquipWeapon", {
+					parent = characterRoot(player.Character),
+					cooldownKey = "EquipmentChanged:" .. attributeName,
+				})
+			else
+				playCue("UIBack", { cooldownKey = "EquipmentChanged:" .. attributeName })
+			end
 		end
 	end)
 end
@@ -414,8 +471,17 @@ end
 bindEquipmentSound("EquippedWeaponId", { value = previousWeaponId })
 bindEquipmentSound("EquippedRelicId", { value = previousRelicId })
 
+player:GetAttributeChangedSignal("BowReloading"):Connect(function()
+	if player:GetAttribute("BowReloading") == true and player:GetAttribute("IWGameplayStarted") == true then
+		playEvent("BowReload", {
+			parent = characterRoot(player.Character),
+			cooldownKey = "LocalBowReload",
+		})
+	end
+end)
+
 player:GetAttributeChangedSignal("IWGameplayStarted"):Connect(function()
 	if player:GetAttribute("IWGameplayStarted") == true then
-		playCue("Portal", { cooldownKey = "WorldEnter", volumeScale = 0.72 })
+		playEvent("WorldEnter", { cooldownKey = "WorldEnter", volumeScale = 0.82 })
 	end
 end)

@@ -1,3 +1,8 @@
+param(
+    [ValidateRange(1, 65535)]
+    [int]$Port = 34872
+)
+
 $ErrorActionPreference = "Stop"
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -9,7 +14,12 @@ if ($null -eq $rojo) {
 
 Push-Location $projectRoot
 try {
-    & $rojo.Source serve default.project.json
+    Write-Host "Starting InfiniteWorldsRNG sync at http://127.0.0.1:$Port"
+    & $rojo.Source serve default.project.json --port $Port
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Rojo serve failed with exit code $LASTEXITCODE."
+    }
 }
 finally {
     Pop-Location

@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local PathfindingService = game:GetService("PathfindingService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -98,6 +99,10 @@ upperAttachment.Name = "Upper"
 upperAttachment.Position = Vector3.new(0, 5.5, 0)
 upperAttachment.Parent = beacon
 
+local objectiveAttachment = Instance.new("Attachment")
+objectiveAttachment.Name = "ObjectiveEndpoint"
+objectiveAttachment.Parent = beacon
+
 local beam = Instance.new("Beam")
 beam.Name = "GuideBeam"
 beam.Attachment0 = lowerAttachment
@@ -117,7 +122,7 @@ beam.Parent = beacon
 
 local pathBeam = Instance.new("Beam")
 pathBeam.Name = "ObjectivePath"
-pathBeam.Attachment1 = lowerAttachment
+pathBeam.Attachment1 = objectiveAttachment
 pathBeam.Color = ColorSequence.new(COLORS.gold, COLORS.jade)
 pathBeam.Transparency = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 0.88),
@@ -131,6 +136,56 @@ pathBeam.LightEmission = 0.55
 pathBeam.Segments = 18
 pathBeam.Enabled = false
 pathBeam.Parent = beacon
+
+local routeVisuals = Instance.new("Folder")
+routeVisuals.Name = "WalkingRoute"
+routeVisuals.Parent = guidance
+local routeSegments = {}
+
+local function hideRouteSegments()
+	for _, segment in routeSegments do segment.beam.Enabled = false end
+end
+
+local function renderPath(points)
+	local previous = pathBeam.Attachment0
+	local used = 0
+	for _, position in points do
+		if (previous.WorldPosition - position).Magnitude < 1 then continue end
+		used += 1
+		local segment = routeSegments[used]
+		if not segment then
+			local point = Instance.new("Part")
+			point.Name = "RoutePoint" .. used
+			point.Size = Vector3.new(0.2, 0.2, 0.2)
+			point.Anchored = true
+			point.Transparency = 1
+			point.CanCollide = false
+			point.CanTouch = false
+			point.CanQuery = false
+			point.Parent = routeVisuals
+			local attachment = Instance.new("Attachment")
+			attachment.Parent = point
+			local link = pathBeam:Clone()
+			link.Name = "RouteSegment" .. used
+			link.Width0 = 0.07
+			link.Width1 = 0.07
+			link.Transparency = NumberSequence.new(0.38)
+			link.Parent = routeVisuals
+			segment = { point = point, attachment = attachment, beam = link }
+			routeSegments[used] = segment
+		end
+		segment.point.Position = position
+		segment.beam.Attachment0 = previous
+		segment.beam.Attachment1 = segment.attachment
+		segment.beam.Enabled = true
+		previous = segment.attachment
+	end
+	for index = used + 1, #routeSegments do routeSegments[index].beam.Enabled = false end
+	-- The final link always terminates on the real objective, never on an approach waypoint.
+	pathBeam.Attachment0 = previous
+	pathBeam.Attachment1 = objectiveAttachment
+	pathBeam.Enabled = true
+end
 
 local motes = Instance.new("ParticleEmitter")
 motes.Name = "GuideMotes"
@@ -250,11 +305,115 @@ local currentTarget = nil
 local currentPathAttachment = nil
 local refreshElapsed = 0
 local pulseTweens = {}
+local walkingRoute = {}
+local walkingIndex = 1
+local walkingTarget = nil
+local walkingRoot = nil
+local pathRequest = 0
+local pathPending = false
+local nextPathAt = 0
+local sightTarget = nil
+local nextSightAt = 0
+local directSight = false
+
+local function clearWalkingRoute()
+	hideRouteSegments()
+	if walkingTarget == nil then return end
+	walkingTarget = nil
+	walkingRoot = nil
+	walkingRoute = {}
+	pathRequest += 1
+	pathPending = false
+	nextPathAt = 0
+end
+
+local function hasDirectSight(root, destination)
+	if sightTarget ~= currentTarget or os.clock() >= nextSightAt then
+		sightTarget = currentTarget
+		nextSightAt = os.clock() + 0.2
+		local targetModel = currentTarget:IsA("Model") and currentTarget or currentTarget:FindFirstAncestorOfClass("Model")
+		local ignore = { player.Character, guidance, currentTarget }
+		if targetModel then table.insert(ignore, targetModel) end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = ignore
+		params.RespectCanCollide = true
+		directSight = Workspace:Raycast(root.Position, destination - root.Position, params) == nil
+	end
+	return directSight
+end
+
+local function updateWalkingRoute(root, destination)
+	local world = Workspace:FindFirstChild("World1_FracturedGrove")
+	local inHub = world and world:GetAttribute("HasCustomChronicleSanctuary")
+		and math.abs(root.Position.X) < 85 and root.Position.Z > -95 and root.Position.Z < 65
+	if not inHub or hasDirectSight(root, destination) then
+		clearWalkingRoute()
+		renderPath({})
+		return
+	end
+	if walkingTarget ~= currentTarget or walkingRoot ~= root then
+		clearWalkingRoute()
+		walkingTarget = currentTarget
+		walkingRoot = root
+	end
+	local approach = currentTarget:GetAttribute("ApproachPosition")
+	local goal = typeof(approach) == "Vector3" and approach or destination
+	if not pathPending and os.clock() >= nextPathAt then
+		pathPending = true
+		nextPathAt = os.clock() + 1.5
+		pathRequest += 1
+		local request, target = pathRequest, currentTarget
+		local origin = root.Position
+		task.spawn(function()
+			local path = PathfindingService:CreatePath({ AgentRadius = 2.5, AgentHeight = 6, AgentCanJump = false, WaypointSpacing = 6 })
+			local ok = pcall(function() path:ComputeAsync(origin, goal) end)
+			if request == pathRequest and target == currentTarget then
+				walkingRoute = ok and path.Status == Enum.PathStatus.Success and path:GetWaypoints() or {}
+				walkingIndex = math.min(2, #walkingRoute)
+				-- A response may arrive after the player passed its first few waypoints.
+				local nearest = math.huge
+				for index = 2, #walkingRoute do
+					local start = walkingRoute[index - 1].Position
+					local finish = walkingRoute[index].Position
+					local edge = Vector2.new(finish.X - start.X, finish.Z - start.Z)
+					local offset = Vector2.new(root.Position.X - start.X, root.Position.Z - start.Z)
+					local t = edge.Magnitude > 0.01 and math.clamp(offset:Dot(edge) / edge:Dot(edge), 0, 1) or 0
+					local distance = (offset - edge * t).Magnitude
+					if distance < nearest then
+						nearest = distance
+						walkingIndex = index
+					end
+				end
+				pathPending = false
+			end
+			path:Destroy()
+		end)
+	end
+	while walkingIndex > 0 and walkingIndex < #walkingRoute do
+		local point = walkingRoute[walkingIndex].Position
+		local delta = Vector2.new(point.X - root.Position.X, point.Z - root.Position.Z)
+		if delta.Magnitude >= 2.5 then break end
+		walkingIndex += 1
+	end
+	if not walkingRoute[walkingIndex] then
+		hideRouteSegments()
+		pathBeam.Enabled = false
+		return
+	end
+	local points = {}
+	for index = walkingIndex, #walkingRoute do
+		table.insert(points, walkingRoute[index].Position + Vector3.new(0, 0.6, 0))
+	end
+	renderPath(points)
+end
 
 local combatGui = playerGui:WaitForChild("CombatHudGui", 10)
 
 local function gameplayActive()
-	return combatGui == nil or combatGui.Enabled
+	return player:GetAttribute("IWGameplayStarted") == true
+		and player:GetAttribute("IWTutorialCutsceneActive") ~= true
+		and (combatGui == nil or combatGui.Enabled)
 end
 
 local function clearInventoryPulse()
@@ -274,13 +433,13 @@ local function addPulse(object)
 	stroke.Name = "TutorialPulse"
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = COLORS.gold
-	stroke.Transparency = 0.5
-	stroke.Thickness = 1
+	stroke.Transparency = 0.22
+	stroke.Thickness = 2
 	stroke.Parent = object
 	local tween = TweenService:Create(
 		stroke,
-		TweenInfo.new(0.78, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ Transparency = 0.05, Thickness = 2.5 }
+		TweenInfo.new(0.72, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Transparency = 0, Thickness = 4 }
 	)
 	pulseTweens[object] = tween
 	tween:Play()
@@ -298,15 +457,21 @@ local function refreshGuiPulses()
 		local isRelicLesson = latestTutorial.id == "equip_relic"
 		local isTemperLesson = latestTutorial.id == "temper_weapon"
 		local preferredItemId = isRelicLesson and "riftwing_crest" or "void_needle"
-		addPulse(inventoryGui and inventoryGui:FindFirstChild(isTemperLesson and "UpgradeButton" or "EquipButton", true))
-		addPulse(combatHud and combatHud:FindFirstChild(isRelicLesson and "RelicSlot" or "WeaponSlot", true))
+		local preferredRow = nil
 		if inventoryGui then
 			for _, descendant in ipairs(inventoryGui:GetDescendants()) do
 				if descendant:IsA("GuiObject") and descendant:GetAttribute("ItemId") == preferredItemId then
-					addPulse(descendant)
+					preferredRow = descendant
+					break
 				end
 			end
 		end
+		if inventoryGui and inventoryGui:GetAttribute("SelectedItemId") == preferredItemId then
+			addPulse(inventoryGui:FindFirstChild(isTemperLesson and "UpgradeButton" or "EquipButton", true))
+		else
+			addPulse(preferredRow)
+		end
+		addPulse(combatHud and combatHud:FindFirstChild(isRelicLesson and "RelicSlot" or "WeaponSlot", true))
 	elseif latestTutorial.targetId == "Shop" then
 		local shopGui = playerGui:FindFirstChild("ShopGui")
 		local root = shopGui and shopGui:FindFirstChild("Root")
@@ -337,17 +502,23 @@ local function findInventoryGuiTarget()
 	local isTemperLesson = latestTutorial and latestTutorial.id == "temper_weapon"
 	local preferredItemId = isRelicLesson and "riftwing_crest" or "void_needle"
 	if inventoryGui and inventoryGui.Enabled then
-		local actionButton = inventoryGui:FindFirstChild(isTemperLesson and "UpgradeButton" or "EquipButton", true)
-		if isGuiTargetVisible(actionButton) then
-			return actionButton
-		end
+		local preferredRow = nil
 		for _, descendant in ipairs(inventoryGui:GetDescendants()) do
 			if descendant:IsA("GuiObject")
 				and descendant:GetAttribute("ItemId") == preferredItemId
 				and isGuiTargetVisible(descendant) then
-				return descendant
+				preferredRow = descendant
+				break
 			end
 		end
+		if inventoryGui:GetAttribute("SelectedItemId") ~= preferredItemId and preferredRow then
+			return preferredRow
+		end
+		local actionButton = inventoryGui:FindFirstChild(isTemperLesson and "UpgradeButton" or "EquipButton", true)
+		if isGuiTargetVisible(actionButton) then
+			return actionButton
+		end
+		if preferredRow then return preferredRow end
 	end
 
 	local combatHud = playerGui:FindFirstChild("CombatHudGui")
@@ -371,7 +542,7 @@ end
 local function shopGuiOpen()
 	local shopGui = playerGui:FindFirstChild("ShopGui")
 	local root = shopGui and shopGui:FindFirstChild("Root")
-	return root ~= nil and root.Visible
+	return shopGui ~= nil and shopGui.Enabled and root ~= nil and root.Visible
 end
 
 local function ensurePathAttachment()
@@ -389,8 +560,8 @@ local function ensurePathAttachment()
 			currentPathAttachment.Position = Vector3.new(0, 1.2, 0)
 			currentPathAttachment.Parent = root
 		end
-		pathBeam.Attachment0 = currentPathAttachment
 	end
+	pathBeam.Attachment0 = currentPathAttachment
 	return currentPathAttachment
 end
 
@@ -549,6 +720,15 @@ InventoryUpdated.OnClientEvent:Connect(function()
 	task.defer(refreshGuiPulses)
 end)
 
+task.spawn(function()
+	local inventoryGui = playerGui:WaitForChild("InventoryGui", 10)
+	if inventoryGui then
+		inventoryGui:GetAttributeChangedSignal("SelectedItemId"):Connect(function()
+			task.defer(refreshGuiPulses)
+		end)
+	end
+end)
+
 if combatGui then
 	combatGui:GetPropertyChangedSignal("Enabled"):Connect(function()
 		refreshTarget()
@@ -583,6 +763,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 		and currentTarget ~= nil
 	local position = visible and targetPosition(currentTarget) or nil
 	if not position then
+		clearWalkingRoute()
 		beam.Enabled = false
 		pathBeam.Enabled = false
 		billboard.Enabled = false
@@ -599,7 +780,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 
 	beacon.Position = position
 	beam.Enabled = true
-	pathBeam.Enabled = ensurePathAttachment() ~= nil
+	local pathOrigin = ensurePathAttachment()
 	billboard.Enabled = true
 	motes.Rate = 7
 	guideLight.Brightness = 0.7
@@ -607,6 +788,12 @@ RunService.Heartbeat:Connect(function(deltaTime)
 
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local distance = root and (root.Position - position).Magnitude or 0
+	if root and pathOrigin then
+		updateWalkingRoute(root, position)
+	else
+		clearWalkingRoute()
+		pathBeam.Enabled = false
+	end
 	markerDistance.Text = string.format("DESTINATION  |  %d STUDS", math.floor(distance + 0.5))
 	updateWorldDirection(position, distance)
 

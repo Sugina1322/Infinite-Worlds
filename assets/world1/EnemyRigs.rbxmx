@@ -1,0 +1,1154 @@
+<roblox version="4">
+<Item class="Folder">
+<Properties>
+<string name="Name">EnemyRigs</string>
+</Properties>
+<Item class="Model" referent="enemy">
+<Properties>
+<string name="Name">WorldlingR15</string>
+<Ref name="PrimaryPart">HumanoidRootPart</Ref>
+</Properties>
+<Item class="Part" referent="HumanoidRootPart">
+<Properties>
+<string name="Name">HumanoidRootPart</string>
+<Vector3 name="Size">
+<X>2.142188549041748</X>
+<Y>2.142188549041748</Y>
+<Z>1.0692620277404785</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>0</X>
+<Y>0</Y>
+<Z>0</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">1</float>
+<bool name="Anchored">true</bool>
+<bool name="CanCollide">true</bool>
+<bool name="CanQuery">true</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">false</bool>
+<token name="Material">800</token>
+</Properties>
+</Item>
+<Item class="MeshPart" referent="Head">
+<Properties>
+<string name="Name">Head</string>
+<Vector3 name="Size">
+<X>1.1069992780685425</X>
+<Y>1.1112127304077148</Y>
+<Z>1.1070128679275513</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>0.02500491961836815</X>
+<Y>1.563173770904541</Y>
+<Z>0.000308990478515625</Z>
+<R00>1</R00>
+<R01>0.0000034362615224381443</R01>
+<R02>5.885431031416033e-12</R02>
+<R10>-0.0000034362615224381443</R10>
+<R11>1</R11>
+<R12>0.0000034362651604169514</R12>
+<R20>5.9224881943098495e-12</R20>
+<R21>-0.0000034362651604169514</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>https://assetdelivery.roblox.com/v1/asset/?id=7430070993</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">Neck</string>
+<Ref name="Part0">UpperTorso</Ref>
+<Ref name="Part1">Head</Ref>
+<CoordinateFrame name="C0">
+<X>-6.331796242875498e-8</X>
+<Y>0.9151695966720581</Y>
+<Z>0.04703764617443085</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.025003083050251007</X>
+<Y>-0.5346322655677795</Y>
+<Z>-0.00031439520535059273</Z>
+<R00>1</R00>
+<R01>-0.0000034362615224381443</R01>
+<R02>5.922481255415946e-12</R02>
+<R10>0.0000034362615224381443</R10>
+<R11>1</R11>
+<R12>-0.0000034362651604169514</R12>
+<R20>5.885424092522129e-12</R20>
+<R21>0.0000034362651604169514</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="UpperTorso">
+<Properties>
+<string name="Name">UpperTorso</string>
+<Vector3 name="Size">
+<X>1.9444814920425415</X>
+<Y>1.8992353677749634</Y>
+<Z>1.187111496925354</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>6.331538315862417e-8</X>
+<Y>0.1133718490600586</Y>
+<Z>-0.047039031982421875</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690203</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">Waist</string>
+<Ref name="Part0">LowerTorso</Ref>
+<Ref name="Part1">UpperTorso</Ref>
+<CoordinateFrame name="C0">
+<X>-6.37329833352851e-8</X>
+<Y>0.09104517847299576</Y>
+<Z>0.10690755397081375</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-6.331796242875498e-8</X>
+<Y>-0.7956526875495911</Y>
+<Z>0.04703764617443085</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LowerTorso">
+<Properties>
+<string name="Name">LowerTorso</string>
+<Vector3 name="Size">
+<X>1.8168178796768188</X>
+<Y>0.6063930988311768</Y>
+<Z>1.0184195041656494</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>6.373011274263263e-8</X>
+<Y>-0.7733259201049805</Y>
+<Z>-0.10691070556640625</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690231</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">Root</string>
+<Ref name="Part0">HumanoidRootPart</Ref>
+<Ref name="Part1">LowerTorso</Ref>
+<CoordinateFrame name="C0">
+<X>0</X>
+<Y>-1.1099821329116821</Y>
+<Z>0</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-6.37329833352851e-8</X>
+<Y>-0.3366566002368927</Y>
+<Z>0.10690755397081375</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="RightUpperArm">
+<Properties>
+<string name="Name">RightUpperArm</string>
+<Vector3 name="Size">
+<X>0.6093280911445618</X>
+<Y>1.1706726551055908</Y>
+<Z>0.8370075821876526</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>1.2751904726028442</X>
+<Y>0.3061981201171875</Y>
+<Z>0.020336151123046875</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690201</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">RightShoulder</string>
+<Ref name="Part0">UpperTorso</Ref>
+<Ref name="Part1">RightUpperArm</Ref>
+<CoordinateFrame name="C0">
+<X>0.9740976691246033</X>
+<Y>0.5070955753326416</Y>
+<Z>0.04703764617443085</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.3010927140712738</X>
+<Y>0.31426939368247986</Y>
+<Z>-0.020341910421848297</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="RightLowerArm">
+<Properties>
+<string name="Name">RightLowerArm</string>
+<Vector3 name="Size">
+<X>0.6705290079116821</X>
+<Y>1.0133345127105713</Y>
+<Z>0.6593241095542908</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>1.400842547416687</X>
+<Y>-0.303830623626709</Y>
+<Z>0.10918045043945312</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690197</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">RightElbow</string>
+<Ref name="Part0">RightUpperArm</Ref>
+<Ref name="Part1">RightLowerArm</Ref>
+<CoordinateFrame name="C0">
+<X>0.04000188037753105</X>
+<Y>-0.3258018493652344</Y>
+<Z>0.13118970394134521</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.0856502428650856</X>
+<Y>0.28422731161117554</Y>
+<Z>0.042347971349954605</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="RightHand">
+<Properties>
+<string name="Name">RightHand</string>
+<Vector3 name="Size">
+<X>0.7413620948791504</X>
+<Y>1.1781302690505981</Y>
+<Z>0.7958847284317017</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>1.4790804386138916</X>
+<Y>-1.0474238395690918</Y>
+<Z>0.003082275390625</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690195</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">RightWrist</string>
+<Ref name="Part0">RightLowerArm</Ref>
+<Ref name="Part1">RightHand</Ref>
+<CoordinateFrame name="C0">
+<X>0.13568700850009918</X>
+<Y>-0.2816943824291229</Y>
+<Z>0.042347971349954605</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>0.05744914710521698</X>
+<Y>0.4618985652923584</Y>
+<Z>0.14844398200511932</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LeftUpperArm">
+<Properties>
+<string name="Name">LeftUpperArm</string>
+<Vector3 name="Size">
+<X>0.6093282103538513</X>
+<Y>1.1706726551055908</Y>
+<Z>0.8370075821876526</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>-1.2751903533935547</X>
+<Y>0.3061981201171875</Y>
+<Z>0.020336151123046875</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690188</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">LeftShoulder</string>
+<Ref name="Part0">UpperTorso</Ref>
+<Ref name="Part1">LeftUpperArm</Ref>
+<CoordinateFrame name="C0">
+<X>-0.974573016166687</X>
+<Y>0.5070956945419312</Y>
+<Z>0.04703764617443085</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>0.3006174564361572</X>
+<Y>0.31426939368247986</Y>
+<Z>-0.020341657102108</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LeftLowerArm">
+<Properties>
+<string name="Name">LeftLowerArm</string>
+<Vector3 name="Size">
+<X>0.6705291867256165</X>
+<Y>1.0133345127105713</Y>
+<Z>0.6593241095542908</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>-1.4008424282073975</X>
+<Y>-0.3038311004638672</Y>
+<Z>0.10918045043945312</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690185</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">LeftElbow</string>
+<Ref name="Part0">LeftUpperArm</Ref>
+<Ref name="Part1">LeftLowerArm</Ref>
+<CoordinateFrame name="C0">
+<X>-0.0409671775996685</X>
+<Y>-0.3256857395172119</Y>
+<Z>0.1311899572610855</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>0.08468494564294815</X>
+<Y>0.28434380888938904</Y>
+<Z>0.0423482246696949</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LeftHand">
+<Properties>
+<string name="Name">LeftHand</string>
+<Vector3 name="Size">
+<X>0.7413620948791504</X>
+<Y>1.1781305074691772</Y>
+<Z>0.7958847284317017</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>-1.4790840148925781</X>
+<Y>-1.04742431640625</Y>
+<Z>0.003082275390625</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690181</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">LeftWrist</string>
+<Ref name="Part0">LeftLowerArm</Ref>
+<Ref name="Part1">LeftHand</Ref>
+<CoordinateFrame name="C0">
+<X>-0.136256143450737</X>
+<Y>-0.28169411420822144</Y>
+<Z>0.0423482246696949</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.05801457539200783</X>
+<Y>0.4618986248970032</Y>
+<Z>0.14844423532485962</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LeftUpperLeg">
+<Properties>
+<string name="Name">LeftUpperLeg</string>
+<Vector3 name="Size">
+<X>0.8136609792709351</X>
+<Y>1.4768913984298706</Y>
+<Z>0.8240516781806946</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>-0.4543911814689636</X>
+<Y>-1.5264415740966797</Y>
+<Z>-0.062152862548828125</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690216</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">LeftHip</string>
+<Ref name="Part0">LowerTorso</Ref>
+<Ref name="Part1">LeftUpperLeg</Ref>
+<CoordinateFrame name="C0">
+<X>-0.534631073474884</X>
+<Y>-0.2978353798389435</Y>
+<Z>0.10621138662099838</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.08023981750011444</X>
+<Y>0.4552808403968811</Y>
+<Z>0.06145673245191574</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LeftLowerLeg">
+<Properties>
+<string name="Name">LeftLowerLeg</string>
+<Vector3 name="Size">
+<X>0.7933923602104187</X>
+<Y>1.1520730257034302</Y>
+<Z>0.8782135248184204</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>-0.4768819212913513</X>
+<Y>-2.4875922203063965</Y>
+<Z>0.048038482666015625</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690212</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">LeftKnee</string>
+<Ref name="Part0">LeftUpperLeg</Ref>
+<Ref name="Part1">LeftLowerLeg</Ref>
+<CoordinateFrame name="C0">
+<X>-0.027896912768483162</X>
+<Y>-0.5852335095405579</Y>
+<Z>-0.054100506007671356</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.0054061501286923885</X>
+<Y>0.3759169578552246</Y>
+<Z>-0.16429458558559418</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="LeftFoot">
+<Properties>
+<string name="Name">LeftFoot</string>
+<Vector3 name="Size">
+<X>0.8940934538841248</X>
+<Y>0.6714215278625488</Y>
+<Z>1.328508734703064</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>-0.48424163460731506</X>
+<Y>-2.882028102874756</Y>
+<Z>-0.14903640747070312</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690206</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">LeftAnkle</string>
+<Ref name="Part0">LeftLowerLeg</Ref>
+<Ref name="Part1">LeftFoot</Ref>
+<CoordinateFrame name="C0">
+<X>-0.002633255673572421</X>
+<Y>-0.3595092296600342</Y>
+<Z>0.07627562433481216</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>0.004726469982415438</X>
+<Y>0.034926313906908035</Y>
+<Z>0.27335208654403687</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="RightUpperLeg">
+<Properties>
+<string name="Name">RightUpperLeg</string>
+<Vector3 name="Size">
+<X>0.8136609792709351</X>
+<Y>1.4768916368484497</Y>
+<Z>0.8240516781806946</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>0.45439133048057556</X>
+<Y>-1.526442050933838</Y>
+<Z>-0.062152862548828125</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690227</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">RightHip</string>
+<Ref name="Part0">LowerTorso</Ref>
+<Ref name="Part1">RightUpperLeg</Ref>
+<CoordinateFrame name="C0">
+<X>0.5346309542655945</X>
+<Y>-0.2978353798389435</Y>
+<Z>0.10619107633829117</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>0.0802396908402443</X>
+<Y>0.45528072118759155</Y>
+<Z>0.06143616512417793</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="RightLowerLeg">
+<Properties>
+<string name="Name">RightLowerLeg</string>
+<Vector3 name="Size">
+<X>0.7933924198150635</X>
+<Y>1.152072787284851</Y>
+<Z>0.87821364402771</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>0.4768803119659424</X>
+<Y>-2.4875922203063965</Y>
+<Z>0.048038482666015625</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690224</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">RightKnee</string>
+<Ref name="Part0">RightUpperLeg</Ref>
+<Ref name="Part1">RightLowerLeg</Ref>
+<CoordinateFrame name="C0">
+<X>0.02818700484931469</X>
+<Y>-0.5850671529769897</Y>
+<Z>-0.054120831191539764</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>0.005698047578334808</X>
+<Y>0.37608352303504944</Y>
+<Z>-0.16431526839733124</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="MeshPart" referent="RightFoot">
+<Properties>
+<string name="Name">RightFoot</string>
+<Vector3 name="Size">
+<X>0.8940934538841248</X>
+<Y>0.6714211106300354</Y>
+<Z>1.3285088539123535</Z>
+</Vector3>
+<CoordinateFrame name="CFrame">
+<X>0.4842400550842285</X>
+<Y>-2.8820276260375977</Y>
+<Z>-0.14903640747070312</Z>
+<R00>1</R00>
+<R01>1.6204560844142418e-16</R01>
+<R02>6.938893903907228e-18</R02>
+<R10>1.6204560844142418e-16</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>6.938893903907228e-18</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<float name="Transparency">0</float>
+<bool name="Anchored">false</bool>
+<bool name="CanCollide">false</bool>
+<bool name="CanQuery">false</bool>
+<bool name="CanTouch">false</bool>
+<bool name="Massless">true</bool>
+<token name="Material">800</token>
+<Content name="MeshId">
+<url>http://www.roblox.com/asset/?id=547690222</url>
+</Content>
+<Content name="TextureID">
+<null>
+</null>
+</Content>
+</Properties>
+<Item class="Motor6D">
+<Properties>
+<string name="Name">RightAnkle</string>
+<Ref name="Part0">RightLowerLeg</Ref>
+<Ref name="Part1">RightFoot</Ref>
+<CoordinateFrame name="C0">
+<X>0.002490302547812462</X>
+<Y>-0.35950925946235657</Y>
+<Z>0.07625776529312134</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+<CoordinateFrame name="C1">
+<X>-0.0048694550059735775</X>
+<Y>0.03492606058716774</Y>
+<Z>0.27333399653434753</Z>
+<R00>1</R00>
+<R01>0</R01>
+<R02>0</R02>
+<R10>0</R10>
+<R11>1</R11>
+<R12>0</R12>
+<R20>0</R20>
+<R21>0</R21>
+<R22>1</R22>
+</CoordinateFrame>
+</Properties>
+</Item>
+</Item>
+<Item class="Humanoid">
+<Properties>
+<string name="Name">Humanoid</string>
+<token name="RigType">1</token>
+<bool name="AutomaticScalingEnabled">false</bool>
+<bool name="AutoRotate">false</bool>
+<bool name="BreakJointsOnDeath">false</bool>
+<token name="DisplayDistanceType">2</token>
+</Properties>
+<Item class="Animator">
+<Properties>
+<string name="Name">Animator</string>
+</Properties>
+</Item>
+</Item>
+</Item>
+</Item>
+</roblox>
